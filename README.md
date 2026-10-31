@@ -1,0 +1,97 @@
+# Publishing Core
+
+Независимый фундамент сервиса разрешённых публикаций. Этап 0, полоса A.
+Репозиторий: https://github.com/temo4ka-zh/contento-publishing-core
+
+## Что работает
+
+- FastAPI Gateway с Bearer API-ключами, scopes и изоляцией организаций.
+- PostgreSQL: версии схемы через Alembic, ограничения связей и статусов.
+- Транзакционная идемпотентность: операция, аудит и сохранённый ответ фиксируются вместе.
+- Docker Compose: PostgreSQL, Redis, приватный S3/MinIO, миграции, синтетические сиды, Gateway.
+- CI: lint, форматирование, сборка, миграции туда/обратно и интеграционные тесты на настоящем PostgreSQL.
+
+Рабочий эталон API — создание/чтение **карточек виртуальных авторов** (`personas`). Это проверяет фундамент; не создаёт аккаунты соцсетей. Публикация, OAuth соцсетей, исполнители, аналитика, webhook-доставка, UI и интеграция Contento пока не реализованы. Таблицы для их будущих контрактов — заготовки. Полосы B/C не реализованы.
+
+## Запуск с нуля
+
+Нужны Docker Engine/Desktop с Compose v2+ и Python 3.12+ для локальных вспомогательных скриптов.
+
+```sh
+python3 scripts/init_env.py
+docker compose up --build -d --wait
+python3 scripts/bootstrap_key.py
+```
+
+- Gateway: http://127.0.0.1:8087
+- Swagger локального стенда: http://127.0.0.1:8087/docs
+- Живость: `/health/live`; готовность PostgreSQL/Redis/S3: `/health/ready`.
+- `.env` и `secrets/local-api-key.json` генерируются локально, исключены из Git, права файлов `0600`.
+- Повторный `init_env.py` сохраняет существующие секреты; повторный `bootstrap_key.py` не заменяет ключ.
+- Ключ показывается только в приватном локальном JSON. Передавайте его через `Authorization: Bearer ...`, не в URL.
+- `Idempotency-Key` обязателен для `POST /v1/personas`: 8–128 символов `[A-Za-z0-9._:-]`.
+- Для удаления/перевыпуска ключей используйте CLI ниже. Не передавайте ключи через GitHub issues или коммиты.
+
+PostgreSQL, Redis и S3 не публикуют порты хоста. HTTP-порт Gateway привязан к localhost. Compose — **локальный dev-стенд**, не production: для внешнего доступа нужны TLS, отдельные инфраструктурные роли, secret manager, резервные копии и эксплуатационные лимиты. Swagger по умолчанию выключен в приложении, явно включён только в Compose.
+
+## Проверка
+
+```sh
+docker compose --profile test run --rm test
+```
+
+Runner создаёт отдельную временную БД `test_publishing_<uuid>`, проверяет upgrade, отсутствие drift, downgrade до пустой схемы, повторный upgrade, API и ограничения, затем удаляет **только эту тестовую БД**. Рабочая база не очищается. PostgreSQL-роль тестового/dev-стенда имеет право `CREATE DATABASE`; в production такое право приложению не требуется.
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.lock
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+```
+
+Зависимости зафиксированы в `requirements.lock`. `.in` — диапазоны для осознанного обновления; Docker и CI устанавливают только lock. Образ этого этапа содержит также инструменты тестирования; разделение runtime/test images отложено до подготовки deployment.
+
+## Миграции и сиды
+
+```sh
+docker compose run --rm migrate alembic current
+docker compose run --rm migrate alembic check
+docker compose run --rm seed
+```
+
+Сиды повторяемы: одна тестовая организация, один виртуальный автор и приватный bucket. Реальных аккаунтов/паролей/публикаций нет. Автоматическое создание ключа при старте отключено.
+
+Чтобы создать новую ревизию после изменения `core/schema.py`:
+
+```sh
+docker compose run --rm -v "$PWD/infra/migrations:/app/infra/migrations" migrate alembic revision --autogenerate -m "describe change"
+```
+
+Прочитайте сгенерированный код, проверьте обратимость и обновите ожидаемую версию в readiness. Первую ревизию после публикации не редактировать. Downgrade первой ревизии удаляет таблицы — только на одноразовой БД/с восстановимой копией.
+
+## API-ключи
+
+```sh
+# Создать ключ; stdout содержит секрет, сохраняйте в защищённый файл.
+docker compose exec -T gateway python -m core.cli create-key --name integration --scopes identity:read personas:read --days 30
+# Отозвать по key_id, без передачи самого секрета:
+docker compose exec -T gateway python -m core.cli revoke-key KEY_UUID
+```
+
+Ключи случайные, в БД хранится HMAC-SHA256 с серверным pepper; срок действия обязателен. Смена pepper инвалидирует все существующие ключи. Нет публичного endpoint выдачи ключей и административного master-key. Доступ CLI к инфраструктуре считается административным.
+
+## Структура
+
+```text
+api/                 HTTP Gateway, auth dependencies, validation, health
+core/                schema, auth, idempotency, operator CLI
+infra/migrations/    immutable Alembic revisions
+scripts/             local environment/key bootstrap
+tests/              disposable-DB runner and integration tests
+docs/               architecture, database, decisions, verification
+.github/workflows/   CI
+```
+
+Остановить стенд: `docker compose down` (данные сохраняются). `down -v` удаляет данные этого Compose-проекта — не используйте для обычной остановки.
+
+Интеграция с Contento потребует отдельной сверки актуальных репозитория/ветки/SHA и деплоя; текущий каркас не основан на неподтверждённом архиве Contento.

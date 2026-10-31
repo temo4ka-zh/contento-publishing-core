@@ -1,0 +1,43 @@
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID
+
+from sqlalchemy import select
+
+from core.config import settings
+from core.schema import api_keys
+
+SCOPES = frozenset({"identity:read", "personas:read", "personas:write"})
+
+
+@dataclass(frozen=True)
+class Principal:
+    key_id: UUID
+    organization_id: UUID
+    scopes: frozenset[str]
+
+
+def hash_token(token: str) -> str:
+    return hmac.new(
+        settings().api_key_pepper.get_secret_value().encode(), token.encode(), hashlib.sha256
+    ).hexdigest()
+
+
+def generate_token() -> str:
+    return "pub_" + secrets.token_urlsafe(32)
+
+
+def authenticate(session, token: str) -> Principal | None:
+    if not token.startswith("pub_") or len(token) > 100:
+        return None
+    row = (
+        session.execute(select(api_keys).where(api_keys.c.token_hash == hash_token(token)))
+        .mappings()
+        .first()
+    )
+    if not row or row["revoked_at"] or row["expires_at"] <= datetime.now(UTC):
+        return None
+    return Principal(row["id"], row["organization_id"], frozenset(row["scopes"]))

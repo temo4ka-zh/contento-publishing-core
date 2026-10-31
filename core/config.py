@@ -1,0 +1,21 @@
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+    database_url: SecretStr
+    api_key_pepper: SecretStr = Field(min_length=32)
+    redis_url: str = "redis://redis:6379/0"
+    s3_endpoint: str = "http://s3:9000"
+    s3_access_key: SecretStr
+    s3_secret_key: SecretStr
+    s3_bucket: str = "publishing-media"
+    enable_docs: bool = False
+
+
+@lru_cache
+def settings() -> Settings:
+    return Settings()

@@ -1,0 +1,266 @@
+"""PostgreSQL schema. Tenant-scoped relations use composite foreign keys."""
+
+import uuid
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+
+metadata = sa.MetaData(
+    naming_convention={
+        "ix": "ix_%(table_name)s_%(column_0_name)s",
+        "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+        "ck": "ck_%(table_name)s_%(constraint_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+        "pk": "pk_%(table_name)s",
+    }
+)
+
+
+def identity():
+    return sa.Column("id", UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def created():
+    return sa.Column(
+        "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    )
+
+
+def tenant():
+    return sa.Column(
+        "organization_id",
+        UUID(as_uuid=True),
+        sa.ForeignKey("organizations.id"),
+        nullable=False,
+        index=True,
+    )
+
+
+def local_identity():
+    return sa.UniqueConstraint("organization_id", "id")
+
+
+def local_fk(column, table):
+    return sa.ForeignKeyConstraint(
+        ["organization_id", column], [f"{table}.organization_id", f"{table}.id"]
+    )
+
+
+organizations = sa.Table(
+    "organizations",
+    metadata,
+    identity(),
+    sa.Column("name", sa.String(200), nullable=False),
+    created(),
+)
+
+api_keys = sa.Table(
+    "api_keys",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("name", sa.String(200), nullable=False),
+    sa.Column("token_hash", sa.String(64), nullable=False, unique=True),
+    sa.Column("scopes", ARRAY(sa.String(80)), nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    local_identity(),
+)
+
+personas = sa.Table(
+    "personas",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("name", sa.String(200), nullable=False),
+    sa.Column("description", sa.Text, nullable=False, server_default=""),
+    sa.Column("is_virtual", sa.Boolean, nullable=False, server_default=sa.true()),
+    created(),
+    local_identity(),
+)
+
+secret_references = sa.Table(
+    "secret_references",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("provider", sa.String(40), nullable=False),
+    sa.Column("reference", sa.String(500), nullable=False),
+    sa.Column("purpose", sa.String(80), nullable=False),
+    created(),
+    local_identity(),
+    sa.UniqueConstraint("organization_id", "provider", "reference"),
+)
+
+social_accounts = sa.Table(
+    "social_accounts",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("persona_id", UUID(as_uuid=True)),
+    sa.Column("credential_ref_id", UUID(as_uuid=True)),
+    sa.Column("platform", sa.String(30), nullable=False),
+    sa.Column("external_id", sa.String(200), nullable=False),
+    sa.Column("display_name", sa.String(200), nullable=False),
+    sa.Column("status", sa.String(30), nullable=False, server_default="disconnected"),
+    sa.Column("authorization_confirmed_at", sa.DateTime(timezone=True)),
+    created(),
+    local_identity(),
+    local_fk("persona_id", "personas"),
+    local_fk("credential_ref_id", "secret_references"),
+    sa.UniqueConstraint("organization_id", "platform", "external_id"),
+    sa.CheckConstraint("platform IN ('instagram','youtube','tiktok')", name="platform"),
+    sa.CheckConstraint(
+        "status IN ('disconnected','connected','needs_attention','disabled')", name="status"
+    ),
+    sa.CheckConstraint(
+        "status <> 'connected' OR (authorization_confirmed_at IS NOT NULL AND credential_ref_id IS NOT NULL)",
+        name="connected_authorized",
+    ),
+)
+
+assets = sa.Table(
+    "assets",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("object_key", sa.String(500), nullable=False),
+    sa.Column("sha256", sa.String(64), nullable=False),
+    sa.Column("mime_type", sa.String(100), nullable=False),
+    sa.Column("byte_size", sa.BigInteger, nullable=False),
+    created(),
+    local_identity(),
+    sa.UniqueConstraint("organization_id", "object_key"),
+    sa.CheckConstraint("byte_size > 0", name="positive_size"),
+    sa.CheckConstraint("sha256 ~ '^[a-f0-9]{64}$'", name="sha256"),
+)
+
+publications = sa.Table(
+    "publications",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("asset_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("caption", sa.Text, nullable=False, server_default=""),
+    sa.Column("scheduled_at", sa.DateTime(timezone=True)),
+    sa.Column("status", sa.String(30), nullable=False, server_default="draft"),
+    sa.Column("external_post_id", sa.String(200)),
+    sa.Column("verified_at", sa.DateTime(timezone=True)),
+    sa.Column("error_code", sa.String(100)),
+    created(),
+    local_identity(),
+    local_fk("account_id", "social_accounts"),
+    local_fk("asset_id", "assets"),
+    sa.CheckConstraint(
+        "status IN ('draft','scheduled','processing','unknown','published','failed','cancelled')",
+        name="status",
+    ),
+    sa.CheckConstraint(
+        "status <> 'published' OR (external_post_id IS NOT NULL AND verified_at IS NOT NULL)",
+        name="verified_result",
+    ),
+    sa.UniqueConstraint("organization_id", "account_id", "external_post_id"),
+)
+sa.Index("ix_publications_schedule", publications.c.status, publications.c.scheduled_at)
+
+tasks = sa.Table(
+    "tasks",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("publication_id", UUID(as_uuid=True)),
+    sa.Column("kind", sa.String(40), nullable=False),
+    sa.Column("status", sa.String(30), nullable=False, server_default="queued"),
+    sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+    sa.Column(
+        "available_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("lease_until", sa.DateTime(timezone=True)),
+    sa.Column("payload", JSONB, nullable=False, server_default="{}"),
+    created(),
+    local_identity(),
+    local_fk("publication_id", "publications"),
+    sa.CheckConstraint(
+        "kind IN ('publish','reconcile','collect_metrics','manual_review')", name="kind"
+    ),
+    sa.CheckConstraint(
+        "status IN ('queued','running','completed','failed','cancelled')", name="status"
+    ),
+    sa.CheckConstraint("attempts >= 0", name="attempts"),
+)
+sa.Index("ix_tasks_dispatch", tasks.c.status, tasks.c.available_at)
+
+metric_snapshots = sa.Table(
+    "metric_snapshots",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("publication_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("observed_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("metrics", JSONB, nullable=False),
+    created(),
+    local_fk("publication_id", "publications"),
+    sa.UniqueConstraint("organization_id", "publication_id", "observed_at"),
+)
+
+audit_events = sa.Table(
+    "audit_events",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("api_key_id", UUID(as_uuid=True)),
+    sa.Column("request_id", sa.String(36), nullable=False),
+    sa.Column("action", sa.String(100), nullable=False),
+    sa.Column("entity_id", UUID(as_uuid=True)),
+    sa.Column("details", JSONB, nullable=False, server_default="{}"),
+    created(),
+    local_fk("api_key_id", "api_keys"),
+)
+
+idempotency_requests = sa.Table(
+    "idempotency_requests",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("api_key_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("key", sa.String(128), nullable=False),
+    sa.Column("request_hash", sa.String(64), nullable=False),
+    sa.Column("status_code", sa.Integer, nullable=False),
+    sa.Column("response", JSONB, nullable=False),
+    created(),
+    local_fk("api_key_id", "api_keys"),
+    sa.UniqueConstraint("organization_id", "api_key_id", "key"),
+)
+
+webhook_endpoints = sa.Table(
+    "webhook_endpoints",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("url", sa.String(1000), nullable=False),
+    sa.Column("secret_ref_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("enabled", sa.Boolean, nullable=False, server_default=sa.false()),
+    created(),
+    local_identity(),
+    local_fk("secret_ref_id", "secret_references"),
+    sa.CheckConstraint("url LIKE 'https://%'", name="https"),
+)
+
+outbox_events = sa.Table(
+    "outbox_events",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("event_type", sa.String(100), nullable=False),
+    sa.Column("aggregate_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("payload", JSONB, nullable=False),
+    sa.Column("delivered_at", sa.DateTime(timezone=True)),
+    created(),
+)
+sa.Index(
+    "ix_outbox_undelivered",
+    outbox_events.c.created_at,
+    postgresql_where=outbox_events.c.delivered_at.is_(None),
+)
