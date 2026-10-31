@@ -48,7 +48,7 @@ def seed():
         if error.response["Error"]["Code"] not in {"404", "NoSuchBucket"}:
             raise
         s3.create_bucket(Bucket=config.s3_bucket)
-    print("Development organization, persona and private bucket ready; no API keys created.")
+    print("Development organization, persona and test bucket ready; no API keys created.")
 
 
 def create_key(org_id, name, scopes, days):
