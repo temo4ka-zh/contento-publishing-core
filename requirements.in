@@ -8,3 +8,4 @@ pydantic-settings>=2.8,<3
 redis>=5,<8
 boto3>=1.37,<2
 tzdata>=2026.6,<2027
+cryptography>=50,<51

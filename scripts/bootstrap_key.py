@@ -27,6 +27,8 @@ result = subprocess.run(
         "identity:read",
         "personas:read",
         "personas:write",
+        "accounts:import",
+        "accounts:read",
     ],
     check=True,
     capture_output=True,

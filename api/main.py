@@ -1,6 +1,7 @@
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Annotated, Literal
 
 import boto3
@@ -16,13 +17,21 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from api.middleware import GatewayMiddleware
+from core.account_import import (
+    AccountImport,
+    account_metadata,
+    account_query,
+    cookie_cipher,
+    import_payload,
+    save_import,
+)
 from core.auth import Principal, authenticate
 from core.config import settings
 from core.db import make_engine
 from core.errors import AppError
 from core.idempotency import mutate_once
 from core.persona_consistency import PersonaAttributes, consistency_report
-from core.schema import personas
+from core.schema import personas, social_accounts
 
 logger = logging.getLogger("gateway")
 
@@ -113,7 +122,7 @@ def ready(request: Request):
         with request.app.state.engine.connect() as connection:
             checks["postgres"] = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0002"
+                == "0003"
             )
     except Exception:
         checks["postgres"] = False
@@ -150,6 +159,77 @@ def whoami(principal: Annotated[Principal, Depends(require_scope("identity:read"
         "key_id": str(principal.key_id),
         "scopes": sorted(principal.scopes),
     }
+
+
+class AccountMetadata(BaseModel):
+    id: uuid.UUID
+    platform: str
+    external_id: str
+    login: str | None
+    display_name: str
+    persona_id: uuid.UUID | None
+    status: str
+    created_at: datetime
+    has_cookies: bool
+
+
+@app.post("/v1/accounts/import", status_code=201, tags=["accounts"])
+def import_accounts(
+    body: AccountImport,
+    request: Request,
+    session: Db,
+    principal: Annotated[Principal, Depends(require_scope("accounts:import"))],
+    idempotency_key: Annotated[str | None, Header()] = None,
+):
+    cipher, digest_key = cookie_cipher()
+    response, status, replayed = mutate_once(
+        session,
+        principal,
+        idempotency_key,
+        request.method,
+        request.url.path,
+        import_payload(body, digest_key),
+        request.state.request_id,
+        "accounts.imported",
+        lambda: save_import(session, principal, body, cipher),
+    )
+    return JSONResponse(
+        response, status_code=status, headers={"Idempotency-Replayed": str(replayed).lower()}
+    )
+
+
+@app.get("/v1/accounts/{account_id}", tags=["accounts"], response_model=AccountMetadata)
+def get_account(
+    account_id: uuid.UUID,
+    session: Db,
+    principal: Annotated[Principal, Depends(require_scope("accounts:read"))],
+):
+    row = (
+        session.execute(
+            account_query(principal.organization_id).where(social_accounts.c.id == account_id)
+        )
+        .mappings()
+        .first()
+    )
+    if row is None:
+        raise AppError(404, "E_NOT_FOUND", "Account not found.")
+    return account_metadata(row)
+
+
+@app.get("/v1/accounts", tags=["accounts"])
+def list_accounts(
+    session: Db,
+    principal: Annotated[Principal, Depends(require_scope("accounts:read"))],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+):
+    rows = session.execute(
+        account_query(principal.organization_id)
+        .order_by(social_accounts.c.id)
+        .limit(limit)
+        .offset(offset)
+    ).mappings()
+    return {"items": [account_metadata(row) for row in rows], "limit": limit, "offset": offset}
 
 
 class PersonaInput(PersonaAttributes):

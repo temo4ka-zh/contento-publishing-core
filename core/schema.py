@@ -100,6 +100,17 @@ secret_references = sa.Table(
     sa.UniqueConstraint("organization_id", "provider", "reference"),
 )
 
+encrypted_cookies = sa.Table(
+    "encrypted_cookies",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("secret_ref_id", UUID(as_uuid=True), nullable=False, unique=True),
+    sa.Column("ciphertext", sa.LargeBinary, nullable=False),
+    created(),
+    local_fk("secret_ref_id", "secret_references"),
+)
+
 social_accounts = sa.Table(
     "social_accounts",
     metadata,
@@ -110,6 +121,7 @@ social_accounts = sa.Table(
     sa.Column("platform", sa.String(30), nullable=False),
     sa.Column("external_id", sa.String(200), nullable=False),
     sa.Column("display_name", sa.String(200), nullable=False),
+    sa.Column("login", sa.String(200)),
     sa.Column("status", sa.String(30), nullable=False, server_default="disconnected"),
     sa.Column("authorization_confirmed_at", sa.DateTime(timezone=True)),
     created(),
@@ -117,6 +129,7 @@ social_accounts = sa.Table(
     local_fk("persona_id", "personas"),
     local_fk("credential_ref_id", "secret_references"),
     sa.UniqueConstraint("organization_id", "platform", "external_id"),
+    sa.UniqueConstraint("organization_id", "platform", "login"),
     sa.CheckConstraint("platform IN ('instagram','youtube','tiktok')", name="platform"),
     sa.CheckConstraint(
         "status IN ('disconnected','connected','needs_attention','disabled')", name="status"

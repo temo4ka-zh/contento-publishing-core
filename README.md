@@ -15,6 +15,8 @@
 
 ## Проверка консистентности персоны
 
+Импорт существующих аккаунтов доступен через `POST /v1/accounts/import`; чтение метаданных — `GET /v1/accounts` и `GET /v1/accounts/{id}`. Требуются scopes `accounts:import` / `accounts:read`. Формат, шифрование cookies и настройка ключа описаны в [docs/account-import.md](docs/account-import.md), сверка этапа 1 / A — в [docs/stage-1-audit.md](docs/stage-1-audit.md).
+
 При создании `POST /v1/personas` можно передать необязательные `country`, `timezone`, `locale`, `asn`, `network_country`, `device_timezone`, `device_locale`. Поля существующей персоны изменяются через `PATCH /v1/personas/{id}/attributes` со scope `personas:write` и заголовком `Idempotency-Key`; `null` очищает поле. Старые записи сохраняются без изменений.
 
 `GET /v1/personas/{id}/consistency` требует `personas:read` и возвращает `{status, warnings, unverified}`. `warning` означает обнаруженные различия, `incomplete` — наличие непроверенных связей. В `warnings` содержатся код и описание каждого различия; `unverified` перечисляет связи, для которых не хватает данных или подтверждения. Проверяются страна и часовой пояс по справочнику IANA, регион locale и страна, заявленная страна сети и страна персоны, а также часовой пояс и locale устройства относительно данных персоны. Различия — признаки для ручной проверки, а не доказательство ошибки или злоупотребления.
@@ -37,7 +39,7 @@ python3 scripts/bootstrap_key.py
 - `.env` и `secrets/local-api-key.json` генерируются локально, исключены из Git, права файлов `0600`.
 - Повторный `init_env.py` сохраняет существующие секреты; повторный `bootstrap_key.py` не заменяет ключ.
 - Ключ показывается только в приватном локальном JSON. Передавайте его через `Authorization: Bearer ...`, не в URL.
-- `Idempotency-Key` обязателен для `POST /v1/personas` и `PATCH /v1/personas/{id}/attributes`: 8–128 символов `[A-Za-z0-9._:-]`.
+- `Idempotency-Key` обязателен для `POST /v1/personas`, `PATCH /v1/personas/{id}/attributes` и `POST /v1/accounts/import`: 8–128 символов `[A-Za-z0-9._:-]`.
 - Для удаления/перевыпуска ключей используйте CLI ниже. Не передавайте ключи через GitHub issues или коммиты.
 
 PostgreSQL, Redis и S3 не публикуют порты хоста. HTTP-порт Gateway привязан к localhost. Compose — **локальный dev-стенд**, не production: для внешнего доступа нужны TLS, отдельные инфраструктурные роли, secret manager, резервные копии и эксплуатационные лимиты. Swagger по умолчанию выключен в приложении, явно включён только в Compose.

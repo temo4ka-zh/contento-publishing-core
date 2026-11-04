@@ -11,6 +11,7 @@ x-app: &app
     S3_SECRET_KEY: ${S3_SECRET_KEY:?Run scripts/init_env.py}
     S3_BUCKET: publishing-media
     ENABLE_DOCS: 'true'
+    COOKIE_ENCRYPTION_KEY: ${COOKIE_ENCRYPTION_KEY:-}
   read_only: true
   tmpfs:
     - /tmp

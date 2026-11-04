@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr
     s3_bucket: str = "publishing-media"
     enable_docs: bool = False
+    cookie_encryption_key: SecretStr | None = None
 
 
 @lru_cache

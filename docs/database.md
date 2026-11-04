@@ -7,7 +7,8 @@
 | organizations | Корень изоляции |
 | api_keys | HMAC-хеш, scopes, обязательный expires_at, revoked_at; plaintext отсутствует |
 | personas | Карточка автора: имя, описание, признак виртуального автора и необязательные атрибуты страны, часового пояса, locale, ASN, страны сети и устройства |
-| secret_references | Только адрес внешнего секрета и назначение; не сам секрет |
+| secret_references | Только адрес секрета и назначение; не сам секрет |
+| encrypted_cookies | Шифрованные cookies, привязанные к ссылке и организации; отдельный ключ окружения |
 | social_accounts | Идентификатор существующего разрешённого подключения; уникальность org/platform/external_id; connected требует подтверждения и ссылки на credentials |
 | assets | Ссылка на объект S3, MIME, размер >0, валидный SHA-256; одинаковый файл не запрещён глобально |
 | publications | Материал + аккаунт + расписание; published требует external_post_id и verified_at; есть unknown |

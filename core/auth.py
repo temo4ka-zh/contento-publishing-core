@@ -10,7 +10,9 @@ from sqlalchemy import select
 from core.config import settings
 from core.schema import api_keys
 
-SCOPES = frozenset({"identity:read", "personas:read", "personas:write"})
+SCOPES = frozenset(
+    {"identity:read", "personas:read", "personas:write", "accounts:import", "accounts:read"}
+)
 
 
 @dataclass(frozen=True)
