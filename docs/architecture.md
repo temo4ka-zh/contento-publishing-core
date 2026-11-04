@@ -26,7 +26,7 @@ API-key идентифицирует технического клиента и 
 
 ## Gateway
 
-`/health/live`, `/health/ready`, `/v1/whoami`, GET/POST `/v1/personas`. JSON body ≤1 MiB, ограничения длины и запрет неизвестных полей. Ошибка: `{error: {code, message, request_id}}`. В аудит не копируются тела запросов и секреты. Сетевые access logs выключены; ошибки журналируются по типу и request ID, без SQL-параметров и токенов. Ключи и ошибки авторизации не возвращают сведения о существовании организации.
+`/health/live`, `/health/ready`, `/v1/whoami`, GET/POST `/v1/personas`, PATCH `/v1/personas/{id}/attributes` и GET `/v1/personas/{id}/consistency`. JSON body ≤1 MiB, ограничения длины и запрет неизвестных полей. Ошибка: `{error: {code, message, request_id}}`. В аудит не копируются тела запросов и секреты. Сетевые access logs выключены; ошибки журналируются по типу и request ID, без SQL-параметров и токенов. Ключи и ошибки авторизации не возвращают сведения о существовании организации.
 
 ## Следующие решения
 

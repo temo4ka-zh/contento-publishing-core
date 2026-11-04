@@ -1,7 +1,7 @@
 import logging
 import uuid
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 import boto3
 import redis
@@ -10,7 +10,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import insert, select, text
+from sqlalchemy import insert, select, text, update
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
@@ -21,6 +21,7 @@ from core.config import settings
 from core.db import make_engine
 from core.errors import AppError
 from core.idempotency import mutate_once
+from core.persona_consistency import PersonaAttributes, consistency_report
 from core.schema import personas
 
 logger = logging.getLogger("gateway")
@@ -112,7 +113,7 @@ def ready(request: Request):
         with request.app.state.engine.connect() as connection:
             checks["postgres"] = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0001"
+                == "0002"
             )
     except Exception:
         checks["postgres"] = False
@@ -151,7 +152,7 @@ def whoami(principal: Annotated[Principal, Depends(require_scope("identity:read"
     }
 
 
-class PersonaInput(BaseModel):
+class PersonaInput(PersonaAttributes):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=4000)
@@ -166,14 +167,16 @@ def create_persona(
     principal: Annotated[Principal, Depends(require_scope("personas:write"))],
     idempotency_key: Annotated[str | None, Header()] = None,
 ):
+    values = body.model_dump(exclude_none=True)
+
     def operation():
         identifier = uuid.uuid4()
         session.execute(
             insert(personas).values(
-                id=identifier, organization_id=principal.organization_id, **body.model_dump()
+                id=identifier, organization_id=principal.organization_id, **values
             )
         )
-        return {"id": str(identifier), **body.model_dump()}, 201, identifier
+        return {"id": str(identifier), **values}, 201, identifier
 
     response, status, replayed = mutate_once(
         session,
@@ -181,7 +184,7 @@ def create_persona(
         idempotency_key,
         request.method,
         request.url.path,
-        body.model_dump(),
+        values,
         request.state.request_id,
         "persona.created",
         operation,
@@ -206,3 +209,88 @@ def list_personas(
         .offset(offset)
     ).mappings()
     return {"items": [dict(row) for row in rows], "limit": limit, "offset": offset}
+
+
+class ConsistencyWarning(BaseModel):
+    code: str
+    message: str
+
+
+class ConsistencyReport(BaseModel):
+    status: Literal["warning", "incomplete", "consistent"]
+    warnings: list[ConsistencyWarning]
+    unverified: list[str]
+
+
+@app.get(
+    "/v1/personas/{persona_id}/consistency", tags=["personas"], response_model=ConsistencyReport
+)
+def persona_consistency(
+    persona_id: uuid.UUID,
+    session: Db,
+    principal: Annotated[Principal, Depends(require_scope("personas:read"))],
+):
+    persona = (
+        session.execute(
+            select(personas).where(
+                personas.c.id == persona_id,
+                personas.c.organization_id == principal.organization_id,
+            )
+        )
+        .mappings()
+        .first()
+    )
+    if persona is None:
+        raise AppError(404, "E_NOT_FOUND", "Persona not found.")
+    return consistency_report(persona)
+
+
+@app.patch("/v1/personas/{persona_id}/attributes", tags=["personas"])
+def update_persona_attributes(
+    persona_id: uuid.UUID,
+    body: PersonaAttributes,
+    request: Request,
+    session: Db,
+    principal: Annotated[Principal, Depends(require_scope("personas:write"))],
+    idempotency_key: Annotated[str | None, Header()] = None,
+):
+    values = body.model_dump(exclude_unset=True)
+    if not values:
+        raise AppError(422, "E_VALIDATION", "At least one attribute is required.")
+
+    def operation():
+        row = (
+            session.execute(
+                update(personas)
+                .where(
+                    personas.c.id == persona_id,
+                    personas.c.organization_id == principal.organization_id,
+                )
+                .values(**values)
+                .returning(personas)
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise AppError(404, "E_NOT_FOUND", "Persona not found.")
+        result = dict(row)
+        result["id"] = str(result["id"])
+        result["organization_id"] = str(result["organization_id"])
+        result["created_at"] = result["created_at"].isoformat()
+        return result, 200, persona_id
+
+    response, status, replayed = mutate_once(
+        session,
+        principal,
+        idempotency_key,
+        request.method,
+        request.url.path,
+        values,
+        request.state.request_id,
+        "persona.attributes_updated",
+        operation,
+    )
+    return JSONResponse(
+        response, status_code=status, headers={"Idempotency-Replayed": str(replayed).lower()}
+    )

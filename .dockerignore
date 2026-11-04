@@ -7,3 +7,7 @@
 .ruff_cache
 secrets
 *.log
+
+node_modules
+apps/*/node_modules
+apps/*/dist

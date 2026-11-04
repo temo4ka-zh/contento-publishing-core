@@ -76,6 +76,13 @@ personas = sa.Table(
     sa.Column("name", sa.String(200), nullable=False),
     sa.Column("description", sa.Text, nullable=False, server_default=""),
     sa.Column("is_virtual", sa.Boolean, nullable=False, server_default=sa.true()),
+    sa.Column("country", sa.String(2)),
+    sa.Column("timezone", sa.String(100)),
+    sa.Column("locale", sa.String(35)),
+    sa.Column("asn", sa.BigInteger),
+    sa.Column("network_country", sa.String(2)),
+    sa.Column("device_timezone", sa.String(100)),
+    sa.Column("device_locale", sa.String(35)),
     created(),
     local_identity(),
 )

@@ -1,0 +1,6 @@
+{
+  "name": "contento-monorepo",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": { "dev": "npm run dev -w @contento/web", "build": "npm run build -w @contento/web", "test": "npm run test -w @contento/web" }
+}

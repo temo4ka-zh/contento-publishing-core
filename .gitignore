@@ -13,3 +13,7 @@ htmlcov/
 *.pem
 *.log
 secrets/
+
+node_modules/
+apps/*/dist/
+*.tsbuildinfo
