@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 import boto3
@@ -11,11 +12,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
+from starlette.staticfiles import StaticFiles
 
+from api.contracts import IdentityOut
 from api.dependencies import require_scope
 from api.middleware import GatewayMiddleware
 from api.openapi import install as install_openapi
-from api.routes import accounts, budgets, personas, resources, secrets
+from api.routes import accounts, budgets, bulk, personas, resources, secrets
 from core.auth import Principal
 from core.config import settings
 from core.db import make_engine
@@ -95,7 +98,7 @@ def ready(request: Request):
         with request.app.state.engine.connect() as connection:
             checks["postgres"] = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0004"
+                == "0005"
             )
     except Exception:
         checks["postgres"] = False
@@ -125,7 +128,7 @@ def ready(request: Request):
     )
 
 
-@app.get("/v1/whoami", tags=["foundation"])
+@app.get("/v1/whoami", tags=["foundation"], response_model=IdentityOut)
 def whoami(principal: Annotated[Principal, Depends(require_scope("identity:read"))]):
     return {
         "organization_id": str(principal.organization_id),
@@ -134,8 +137,20 @@ def whoami(principal: Annotated[Principal, Depends(require_scope("identity:read"
     }
 
 
-routers = (personas.router, accounts.router, resources.router, secrets.router, budgets.router)
+routers = (
+    personas.router,
+    accounts.router,
+    resources.router,
+    secrets.router,
+    budgets.router,
+    bulk.router,
+)
 for router in routers:
     app.include_router(router)
 
 install_openapi(app, routers)
+
+# The Docker build packages the UI. Development uses Vite's same-origin API proxy.
+web_dist = Path(__file__).resolve().parents[1] / "apps" / "web" / "dist"
+if web_dist.is_dir():
+    app.mount("/", StaticFiles(directory=web_dist, html=True), name="panel")

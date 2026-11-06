@@ -26,6 +26,13 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose up --build -d --wait --wait-timeout 180
       - run: docker compose --profile test run --rm test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -w @contento/web
       - name: Service diagnostics
         if: failure()
         run: docker compose ps --all && docker compose logs --no-color --tail=100 gateway migrate seed
@@ -42,5 +49,6 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run api:check -w @contento/web
       - run: npm test
       - run: npm run build

@@ -47,9 +47,10 @@ def execute(request, session, principal, key, body, action, operation, **options
         request.state.request_id,
         action,
         operation,
-        audit_details={"reason": body.reason}
-        if body is not None and hasattr(body, "reason")
-        else {},
+        audit_details=options.pop(
+            "audit_details",
+            {"reason": body.reason} if body is not None and hasattr(body, "reason") else {},
+        ),
         **options,
     )
     return JSONResponse(

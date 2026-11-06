@@ -219,11 +219,15 @@ def account_metadata(row):
             "registered_at",
             "last_incident_at",
             "replaces_account_id",
+            "city",
+            "resource_id",
         )
     }
 
 
 def account_query(org):
+    from core.schema import resource_assignments
+
     has_cookies = (
         select(encrypted_cookies.c.id)
         .join(secret_references, secret_references.c.id == encrypted_cookies.c.secret_ref_id)
@@ -234,8 +238,28 @@ def account_query(org):
         )
         .exists()
     )
-    return select(social_accounts, has_cookies.label("has_cookies")).where(
-        social_accounts.c.organization_id == org
+    resource_id = (
+        select(resource_assignments.c.resource_id)
+        .where(
+            resource_assignments.c.organization_id == org,
+            resource_assignments.c.account_id == social_accounts.c.id,
+            resource_assignments.c.released_at.is_(None),
+        )
+        .correlate(social_accounts)
+        .scalar_subquery()
+    )
+    return (
+        select(
+            social_accounts,
+            has_cookies.label("has_cookies"),
+            personas.c.city,
+            resource_id.label("resource_id"),
+        )
+        .outerjoin(
+            personas,
+            (personas.c.id == social_accounts.c.persona_id) & (personas.c.organization_id == org),
+        )
+        .where(social_accounts.c.organization_id == org)
     )
 
 

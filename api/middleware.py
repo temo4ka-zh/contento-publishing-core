@@ -23,6 +23,8 @@ class GatewayMiddleware:
                         (b"x-request-id", request_id.encode()),
                         (b"x-content-type-options", b"nosniff"),
                         (b"cache-control", b"no-store"),
+                        (b"referrer-policy", b"no-referrer"),
+                        (b"x-frame-options", b"DENY"),
                     ]
                 )
             await send(message)

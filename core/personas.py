@@ -9,6 +9,7 @@ IDENTITY_FIELDS = (
     "description",
     "is_virtual",
     "country",
+    "city",
     "timezone",
     "locale",
     "asn",

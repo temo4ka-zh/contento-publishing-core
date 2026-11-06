@@ -3,7 +3,7 @@
   "info": {
     "title": "Publishing Core Gateway",
     "version": "0.2.0",
-    "description": "Stage 1/A local foundation; external actions are not executed."
+    "description": "Stage 1 local foundation and panel; external actions are not executed."
   },
   "paths": {
     "/health/live": {
@@ -56,7 +56,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityOut"
+                }
               }
             }
           },
@@ -1578,6 +1580,40 @@
                 }
               ],
               "title": "Lifecycle State"
+            }
+          },
+          {
+            "name": "anchor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anchor"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
             }
           }
         ],
@@ -4394,6 +4430,248 @@
           "budgets:use"
         ]
       }
+    },
+    "/v1/accounts/bulk/preview": {
+      "post": {
+        "tags": [
+          "bulk accounts"
+        ],
+        "summary": "Preview",
+        "operationId": "preview_v1_accounts_bulk_preview_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPreview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "accounts:read",
+          "accounts:transition"
+        ]
+      }
+    },
+    "/v1/accounts/bulk/apply": {
+      "post": {
+        "tags": [
+          "bulk accounts"
+        ],
+        "summary": "Apply",
+        "operationId": "apply_v1_accounts_bulk_apply_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkApply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkApplyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope (no input or credential values)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "x-required-scopes": [
+          "accounts:read",
+          "accounts:transition"
+        ]
+      }
     }
   },
   "components": {
@@ -4561,13 +4839,26 @@
           "offset": {
             "type": "integer",
             "title": "Offset"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "cities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cities"
           }
         },
         "type": "object",
         "required": [
           "items",
           "limit",
-          "offset"
+          "offset",
+          "total",
+          "cities"
         ],
         "title": "AccountList"
       },
@@ -4735,6 +5026,29 @@
               }
             ],
             "title": "Credential Ref Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
           }
         },
         "type": "object",
@@ -4806,6 +5120,244 @@
           "expected_version"
         ],
         "title": "BudgetPolicy"
+      },
+      "BulkApply": {
+        "properties": {
+          "preview_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Preview Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "preview_id"
+        ],
+        "title": "BulkApply"
+      },
+      "BulkApplyOut": {
+        "properties": {
+          "preview_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Preview Id"
+          },
+          "applied": {
+            "type": "integer",
+            "title": "Applied"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResultItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "preview_id",
+          "applied",
+          "rejected",
+          "items"
+        ],
+        "title": "BulkApplyOut"
+      },
+      "BulkFailure": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "BulkFailure"
+      },
+      "BulkItem": {
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_version",
+          "account_id"
+        ],
+        "title": "BulkItem"
+      },
+      "BulkPreview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "registering",
+              "warmup",
+              "active",
+              "active_anchor",
+              "quarantine",
+              "reanimate",
+              "retire"
+            ],
+            "title": "Target"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "target",
+          "reason"
+        ],
+        "title": "BulkPreview"
+      },
+      "BulkPreviewOut": {
+        "properties": {
+          "preview_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Preview Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "can_apply": {
+            "type": "boolean",
+            "title": "Can Apply"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkResultItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "preview_id",
+          "expires_at",
+          "can_apply",
+          "items"
+        ],
+        "title": "BulkPreviewOut"
+      },
+      "BulkResultItem": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "registering",
+                  "warmup",
+                  "active",
+                  "active_anchor",
+                  "quarantine",
+                  "reanimate",
+                  "retire"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "registering",
+              "warmup",
+              "active",
+              "active_anchor",
+              "quarantine",
+              "reanimate",
+              "retire"
+            ],
+            "title": "Target"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "allowed",
+              "applied",
+              "rejected"
+            ],
+            "title": "Outcome"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BulkFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "account_id",
+          "before",
+          "target",
+          "outcome"
+        ],
+        "title": "BulkResultItem"
       },
       "Command": {
         "properties": {
@@ -5099,6 +5651,34 @@
         ],
         "title": "HistoryOut"
       },
+      "IdentityOut": {
+        "properties": {
+          "organization_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organization Id"
+          },
+          "key_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Key Id"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization_id",
+          "key_id",
+          "scopes"
+        ],
+        "title": "IdentityOut"
+      },
       "ImportedAccount": {
         "properties": {
           "platform": {
@@ -5260,6 +5840,19 @@
             ],
             "title": "Country"
           },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -5351,6 +5944,19 @@
               }
             ],
             "title": "Country"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "timezone": {
             "anyOf": [
@@ -5463,6 +6069,19 @@
               }
             ],
             "title": "Country"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "timezone": {
             "anyOf": [
@@ -5625,6 +6244,19 @@
               }
             ],
             "title": "Country"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
           },
           "timezone": {
             "anyOf": [

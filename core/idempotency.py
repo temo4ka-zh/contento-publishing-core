@@ -64,7 +64,7 @@ def mutate_once(
             request_id=request_id,
             action=action,
             entity_id=entity_id,
-            details=audit_details or {},  # Only explicitly allowlisted metadata.
+            details=audit_details(body) if callable(audit_details) else audit_details or {},
         )
     )
     session.execute(

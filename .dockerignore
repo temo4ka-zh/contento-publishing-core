@@ -11,3 +11,5 @@ secrets
 node_modules
 apps/*/node_modules
 apps/*/dist
+apps/*/test-results
+apps/*/playwright-report

@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from api.contracts import (
     AccountCreate,
@@ -33,7 +33,7 @@ from core.account_import import (
     save_import,
 )
 from core.auth import Principal
-from core.schema import account_events, social_accounts
+from core.schema import account_events, personas, social_accounts
 
 router = APIRouter(tags=["accounts"])
 Read = Annotated[Principal, Depends(require_scope("accounts:read"))]
@@ -73,16 +73,30 @@ def listing(
     offset: Annotated[int, Query(ge=0, le=10000)] = 0,
     include_archived: bool = False,
     lifecycle_state: Lifecycle | None = None,
+    anchor: bool | None = None,
+    city: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
 ):
     query = account_query(principal.organization_id)
     if not include_archived:
         query = query.where(social_accounts.c.archived_at.is_(None))
+    city_query = query.with_only_columns(personas.c.city).where(personas.c.city.is_not(None))
     if lifecycle_state:
         query = query.where(social_accounts.c.lifecycle_state == lifecycle_state)
+    if anchor is not None:
+        query = query.where((social_accounts.c.lifecycle_state == "active_anchor") == anchor)
+    if city is not None:
+        query = query.where(func.lower(personas.c.city) == city.strip().lower())
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
     rows = session.execute(
         query.order_by(social_accounts.c.id).limit(limit).offset(offset)
     ).mappings()
-    return {"items": [account_metadata(row) for row in rows], "limit": limit, "offset": offset}
+    return {
+        "items": [account_metadata(row) for row in rows],
+        "limit": limit,
+        "offset": offset,
+        "total": total,
+        "cities": list(session.scalars(city_query.distinct().order_by(personas.c.city))),
+    }
 
 
 @router.get("/v1/accounts/{account_id}/history", response_model=HistoryOut)

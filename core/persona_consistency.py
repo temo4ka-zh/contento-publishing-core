@@ -27,6 +27,7 @@ class PersonaAttributes(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     country: str | None = Field(default=None, max_length=2)
+    city: str | None = Field(default=None, min_length=1, max_length=120)
     timezone: str | None = Field(default=None, max_length=100)
     locale: str | None = Field(default=None, max_length=35)
     asn: int | None = Field(default=None, strict=True, ge=1, le=4294967295)

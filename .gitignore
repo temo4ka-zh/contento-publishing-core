@@ -17,3 +17,5 @@ secrets/
 node_modules/
 apps/*/dist/
 *.tsbuildinfo
+apps/web/test-results/
+apps/web/playwright-report/

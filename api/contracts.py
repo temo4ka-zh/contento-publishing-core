@@ -238,6 +238,8 @@ class AccountOut(BaseModel):
     updated_at: datetime
     has_cookies: bool
     credential_ref_id: UUID | None
+    city: str | None = None
+    resource_id: UUID | None = None
 
 
 class SecretOut(BaseModel):
@@ -362,6 +364,62 @@ class AccountList(BaseModel):
     items: list[AccountOut]
     limit: int
     offset: int
+    total: int
+    cities: list[str]
+
+
+class IdentityOut(BaseModel):
+    organization_id: UUID
+    key_id: UUID
+    scopes: list[str]
+
+
+class BulkItem(Version):
+    account_id: UUID
+
+
+class BulkPreview(Input):
+    items: list[BulkItem] = Field(min_length=1, max_length=100)
+    target: Lifecycle
+    reason: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def unique_accounts(self):
+        if len({item.account_id for item in self.items}) != len(self.items):
+            raise ValueError("Duplicate account in batch")
+        return self
+
+
+class BulkApply(Input):
+    preview_id: UUID
+
+
+class BulkFailure(BaseModel):
+    code: str
+    message: str
+
+
+class BulkResultItem(BaseModel):
+    account_id: UUID
+    before: Lifecycle | None
+    target: Lifecycle
+    outcome: Literal["allowed", "applied", "rejected"]
+    error: BulkFailure | None = None
+    account: AccountOut | None = None
+
+
+class BulkPreviewOut(BaseModel):
+    preview_id: UUID
+    expires_at: datetime
+    can_apply: bool
+    items: list[BulkResultItem]
+
+
+class BulkApplyOut(BaseModel):
+    preview_id: UUID
+    applied: int
+    rejected: int
+    items: list[BulkResultItem]
 
 
 class CookieReplace(Command):
@@ -371,4 +429,11 @@ class CookieReplace(Command):
 
 NEW_OPERATIONS.append(
     ("POST", "/v1/accounts/{account_id}/cookies", "secrets:admin", CookieReplace, 200)
+)
+
+NEW_OPERATIONS.extend(
+    [
+        ("POST", "/v1/accounts/bulk/preview", "accounts:transition", BulkPreview, 200),
+        ("POST", "/v1/accounts/bulk/apply", "accounts:transition", BulkApply, 200),
+    ]
 )

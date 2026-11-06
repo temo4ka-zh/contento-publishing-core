@@ -77,6 +77,7 @@ personas = sa.Table(
     sa.Column("description", sa.Text, nullable=False, server_default=""),
     sa.Column("is_virtual", sa.Boolean, nullable=False, server_default=sa.true()),
     sa.Column("country", sa.String(2)),
+    sa.Column("city", sa.String(120)),
     sa.Column("timezone", sa.String(100)),
     sa.Column("locale", sa.String(35)),
     sa.Column("asn", sa.BigInteger),
@@ -459,4 +460,18 @@ sa.Index(
     budget_entries.c.policy_id,
     budget_entries.c.status,
     budget_entries.c.committed_at,
+)
+
+bulk_previews = sa.Table(
+    "bulk_previews",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("api_key_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("payload", JSONB, nullable=False),
+    sa.Column("results", JSONB, nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("consumed_at", sa.DateTime(timezone=True)),
+    created(),
+    local_fk("api_key_id", "api_keys"),
 )

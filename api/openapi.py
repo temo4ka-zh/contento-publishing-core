@@ -21,7 +21,7 @@ def install(app, resource_routers):
             return app.openapi_schema
         value = get_openapi(title=app.title, version=app.version, routes=app.routes)
         value["info"]["description"] = (
-            "Stage 1/A local foundation; external actions are not executed."
+            "Stage 1 local foundation and panel; external actions are not executed."
         )
         value["components"]["schemas"]["ErrorEnvelope"] = ERROR_SCHEMA
         # FastAPI may retain included routers as lazy wrappers. Inspect our owned
