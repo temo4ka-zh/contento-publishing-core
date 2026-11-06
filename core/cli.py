@@ -112,6 +112,8 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("seed")
+    rotate = sub.add_parser("rotate-secrets")
+    rotate.add_argument("--organization", type=uuid.UUID, required=True)
     create = sub.add_parser("create-key")
     create.add_argument("--organization", type=uuid.UUID, default=DEV_ORG_ID)
     create.add_argument("--name", required=True)
@@ -120,7 +122,27 @@ def main():
     revoke = sub.add_parser("revoke-key")
     revoke.add_argument("key_id", type=uuid.UUID)
     args = parser.parse_args()
-    if args.command == "seed":
+    if args.command == "rotate-secrets":
+        from core.secrets import rotate
+
+        with Session(make_engine()) as session, session.begin():
+            if not session.scalar(
+                select(organizations.c.id)
+                .where(organizations.c.id == args.organization)
+                .with_for_update()
+            ):
+                raise SystemExit("Organization does not exist.")
+            count = rotate(session, args.organization)
+            session.execute(
+                insert(audit_events).values(
+                    organization_id=args.organization,
+                    request_id=str(uuid.uuid4()),
+                    action="secrets.rotated",
+                    details={"actor": "operator_cli", "count": count},
+                )
+            )
+        print(f"Re-encrypted {count} secrets. Keep old keys for legacy idempotency records.")
+    elif args.command == "seed":
         seed()
     elif args.command == "create-key":
         create_key(args.organization, args.name, args.scopes, args.days)

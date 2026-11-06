@@ -12,17 +12,22 @@ values = {
     "S3_ACCESS_KEY": "pub_" + secrets.token_hex(8),
     "S3_SECRET_KEY": secrets.token_hex(32),
     "GATEWAY_PORT": "8087",
+    "IMPORT_FINGERPRINT_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
     "COOKIE_ENCRYPTION_KEY": base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
 }
 try:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
 except FileExistsError:
-    # Add only the new key; never replace existing credentials or encryption keys.
+    # Add new key material only; existing encryption and fingerprint keys are preserved.
     path.chmod(0o600)
-    if not any(line.startswith("COOKIE_ENCRYPTION_KEY=") for line in path.read_text().splitlines()):
+    present = {line.split("=", 1)[0] for line in path.read_text().splitlines()}
+    missing = [
+        name for name in ("COOKIE_ENCRYPTION_KEY", "IMPORT_FINGERPRINT_KEY") if name not in present
+    ]
+    if missing:
         with path.open("a") as handle:
-            handle.write("\nCOOKIE_ENCRYPTION_KEY=" + values["COOKIE_ENCRYPTION_KEY"] + "\n")
-        print("Added cookie encryption key; existing credentials preserved.")
+            handle.write("\n" + "\n".join(name + "=" + values[name] for name in missing) + "\n")
+        print("Added missing stage 1/A keys; existing credentials preserved.")
     else:
         print(".env already exists; preserved.")
 else:

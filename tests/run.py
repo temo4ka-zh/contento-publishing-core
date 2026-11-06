@@ -23,13 +23,25 @@ def main():
     settings.cache_clear()
     try:
         config = Config("alembic.ini")
+        from tests.legacy_migration import seed_v3, verify_upgrade
+
+        engine = create_engine(os.environ["DATABASE_URL"])
+        command.upgrade(config, "0003")
+        seed_v3(engine)
         command.upgrade(config, "head")
+        verify_upgrade(engine)
         command.check(config)
+        engine.dispose()
         command.downgrade(config, "base")
         engine = create_engine(os.environ["DATABASE_URL"])
         assert set(inspect(engine).get_table_names()) <= {"alembic_version"}
         engine.dispose()
+        command.upgrade(config, "0003")
+        engine = create_engine(os.environ["DATABASE_URL"])
+        seed_v3(engine)
         command.upgrade(config, "head")
+        verify_upgrade(engine)
+        engine.dispose()
         return subprocess.call([sys.executable, "-m", "pytest", "-q"])
     finally:
         with admin.connect() as connection:

@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     enable_docs: bool = False
     cookie_encryption_key: SecretStr | None = None
 
+    import_fingerprint_key: SecretStr | None = None
+    secret_active_key_id: str = "legacy"
+    secret_keyring_json: SecretStr | None = None
+    enable_simulation_events: bool = False
+
 
 @lru_cache
 def settings() -> Settings:

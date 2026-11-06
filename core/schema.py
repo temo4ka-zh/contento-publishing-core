@@ -284,3 +284,179 @@ sa.Index(
     outbox_events.c.created_at,
     postgresql_where=outbox_events.c.delivered_at.is_(None),
 )
+
+
+# Stage 1/A. Keep existing table/credential identities during the additive migration.
+def version_columns():
+    return [
+        sa.Column("version", sa.Integer, nullable=False, server_default="1"),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+        ),
+    ]
+
+
+for table in (personas, social_accounts, secret_references):
+    for column in version_columns():
+        table.append_column(column)
+    table.append_constraint(sa.CheckConstraint("version > 0", name="positive_version"))
+for table in (personas, social_accounts):
+    table.append_column(sa.Column("notes", sa.Text, nullable=False, server_default=""))
+    table.append_column(sa.Column("archived_at", sa.DateTime(timezone=True)))
+personas.append_column(sa.Column("locked_at", sa.DateTime(timezone=True)))
+secret_references.append_column(sa.Column("revoked_at", sa.DateTime(timezone=True)))
+encrypted_cookies.append_column(
+    sa.Column("key_id", sa.String(80), nullable=False, server_default="legacy")
+)
+idempotency_requests.append_column(
+    sa.Column("fingerprint_version", sa.String(40), nullable=False, server_default="legacy-v1")
+)
+social_accounts.c.external_id.nullable = True
+for column in [
+    sa.Column("lifecycle_state", sa.String(30), nullable=False, server_default="registering"),
+    sa.Column("persona_confirmed_at", sa.DateTime(timezone=True)),
+    sa.Column("persona_snapshot", JSONB),
+    sa.Column("registered_at", sa.DateTime(timezone=True)),
+    sa.Column("last_incident_at", sa.DateTime(timezone=True)),
+    sa.Column("replaces_account_id", UUID(as_uuid=True)),
+]:
+    social_accounts.append_column(column)
+social_accounts.append_constraint(local_fk("replaces_account_id", "social_accounts"))
+social_accounts.append_constraint(sa.UniqueConstraint("organization_id", "replaces_account_id"))
+social_accounts.append_constraint(
+    sa.CheckConstraint(
+        "lifecycle_state IN ('registering','warmup','active','active_anchor','quarantine','reanimate','retire')",
+        name="lifecycle_state",
+    )
+)
+social_accounts.append_constraint(
+    sa.CheckConstraint(
+        "persona_confirmed_at IS NULL OR (persona_id IS NOT NULL AND persona_snapshot IS NOT NULL)",
+        name="confirmed_persona",
+    )
+)
+
+secret_values = sa.Table(
+    "secret_values",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("secret_ref_id", UUID(as_uuid=True), nullable=False, unique=True),
+    sa.Column("ciphertext", sa.LargeBinary, nullable=False),
+    sa.Column("key_id", sa.String(80), nullable=False),
+    created(),
+    local_fk("secret_ref_id", "secret_references"),
+)
+
+resources = sa.Table(
+    "resources",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("protocol", sa.String(10), nullable=False),
+    sa.Column("host", sa.String(253), nullable=False),
+    sa.Column("port", sa.Integer, nullable=False),
+    sa.Column("credential_ref_id", UUID(as_uuid=True)),
+    sa.Column("owner_account_id", UUID(as_uuid=True)),
+    created(),
+    local_identity(),
+    local_fk("credential_ref_id", "secret_references"),
+    local_fk("owner_account_id", "social_accounts"),
+    sa.UniqueConstraint("protocol", "host", "port"),
+    sa.CheckConstraint("protocol IN ('http','https','socks5')", name="protocol"),
+    sa.CheckConstraint("port BETWEEN 1 AND 65535", name="port"),
+)
+resource_assignments = sa.Table(
+    "resource_assignments",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("resource_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("released_at", sa.DateTime(timezone=True)),
+    created(),
+    local_fk("account_id", "social_accounts"),
+    local_fk("resource_id", "resources"),
+)
+for column in (resource_assignments.c.account_id, resource_assignments.c.resource_id):
+    sa.Index(
+        f"uq_resource_assignments_current_{column.name}",
+        column,
+        unique=True,
+        postgresql_where=resource_assignments.c.released_at.is_(None),
+    )
+
+account_events = sa.Table(
+    "account_events",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("kind", sa.String(80), nullable=False),
+    sa.Column("reason", sa.String(500), nullable=False),
+    sa.Column("actor_key_id", UUID(as_uuid=True)),
+    sa.Column("external_event_id", UUID(as_uuid=True)),
+    sa.Column("event_hash", sa.String(64)),
+    sa.Column("details", JSONB, nullable=False, server_default="{}"),
+    created(),
+    local_fk("account_id", "social_accounts"),
+    local_fk("actor_key_id", "api_keys"),
+    sa.UniqueConstraint("organization_id", "external_event_id"),
+)
+sa.Index("ix_account_events_account_time", account_events.c.account_id, account_events.c.created_at)
+
+networks = sa.Table(
+    "networks",
+    metadata,
+    tenant(),
+    sa.PrimaryKeyConstraint("organization_id"),
+    sa.Column("status", sa.String(20), nullable=False, server_default="draft"),
+    sa.Column("activated_at", sa.DateTime(timezone=True)),
+    *version_columns(),
+    sa.CheckConstraint("status IN ('draft','active','degraded')", name="status"),
+    sa.CheckConstraint("version > 0", name="positive_version"),
+)
+
+budget_policies = sa.Table(
+    "budget_policies",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("operation", sa.String(40), nullable=False),
+    sa.Column("channel", sa.String(40), nullable=False),
+    sa.Column("limit", sa.Integer, nullable=False),
+    *version_columns(),
+    created(),
+    local_identity(),
+    local_fk("account_id", "social_accounts"),
+    sa.UniqueConstraint("organization_id", "account_id", "operation", "channel"),
+    sa.CheckConstraint('"limit" > 0', name="positive_limit"),
+    sa.CheckConstraint("version > 0", name="positive_version"),
+    sa.CheckConstraint("operation IN ('publish','collect_metrics','test')", name="operation"),
+)
+budget_entries = sa.Table(
+    "budget_entries",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("policy_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("operation_key", sa.String(128), nullable=False),
+    sa.Column("units", sa.Integer, nullable=False),
+    sa.Column("status", sa.String(20), nullable=False, server_default="reserved"),
+    sa.Column("committed_at", sa.DateTime(timezone=True)),
+    *version_columns(),
+    created(),
+    local_fk("policy_id", "budget_policies"),
+    sa.UniqueConstraint("organization_id", "operation_key"),
+    sa.CheckConstraint("units > 0", name="positive_units"),
+    sa.CheckConstraint("version > 0", name="positive_version"),
+    sa.CheckConstraint("status IN ('reserved','unknown','committed','released')", name="status"),
+    sa.CheckConstraint("(status = 'committed') = (committed_at IS NOT NULL)", name="commit_time"),
+)
+sa.Index(
+    "ix_budget_entries_policy_status_time",
+    budget_entries.c.policy_id,
+    budget_entries.c.status,
+    budget_entries.c.committed_at,
+)

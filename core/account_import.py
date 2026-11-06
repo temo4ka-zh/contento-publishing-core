@@ -1,7 +1,6 @@
 """Import account metadata and encrypt cookies in the same database transaction."""
 
 import base64
-import hashlib
 import hmac
 import json
 import re
@@ -10,12 +9,13 @@ from typing import Literal
 
 from cryptography.fernet import Fernet
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
-from sqlalchemy import insert, or_, select, text
+from sqlalchemy import insert, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from core.config import settings
 from core.errors import AppError
 from core.schema import encrypted_cookies, personas, secret_references, social_accounts
+from core.secrets import create_value, fingerprint_key
 
 
 class Cookie(BaseModel):
@@ -121,14 +121,18 @@ def import_payload(body, digest_key):
     }
 
 
-def save_import(session, principal, body, cipher):
+def import_payload_for_version(body, version):
+    if version == "legacy-v1":
+        _, digest_key = cookie_cipher()
+    elif version == "import-v2":
+        digest_key = fingerprint_key()
+    else:
+        raise AppError(409, "E_IDEMPOTENCY_CONFLICT", "Key was used for a different request type.")
+    return import_payload(body, digest_key)
+
+
+def save_import(session, principal, body):
     org = principal.organization_id
-    # A tenant lock prevents overlapping batches from acquiring unique-index locks
-    # in conflicting orders. Different organizations remain independent.
-    lock = int.from_bytes(
-        hashlib.sha256(f"accounts-import:{org}".encode()).digest()[:8], signed=True
-    )
-    session.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": lock})
     ids, logins = set(), set()
     for item in body.items:
         identity = (item.platform, item.external_id)
@@ -139,7 +143,9 @@ def save_import(session, principal, body, cipher):
         logins.add(login)
         if item.persona_id and not session.scalar(
             select(personas.c.id).where(
-                personas.c.id == item.persona_id, personas.c.organization_id == org
+                personas.c.id == item.persona_id,
+                personas.c.organization_id == org,
+                personas.c.archived_at.is_(None),
             )
         ):
             raise AppError(404, "E_NOT_FOUND", "Persona not found.")
@@ -157,31 +163,9 @@ def save_import(session, principal, body, cipher):
     result = []
     try:
         for item in body.items:
-            identifier, ref = uuid.uuid4(), uuid.uuid4()
-            envelope = json.dumps(
-                {
-                    "organization_id": str(org),
-                    "reference_id": str(ref),
-                    "cookies": serialized_cookies(item),
-                }
-            ).encode()
-            session.execute(
-                insert(secret_references).values(
-                    id=ref,
-                    organization_id=org,
-                    provider="encrypted_postgres",
-                    reference=str(ref),
-                    purpose="account_cookies",
-                )
-            )
-            session.execute(
-                insert(encrypted_cookies).values(
-                    id=uuid.uuid4(),
-                    organization_id=org,
-                    secret_ref_id=ref,
-                    ciphertext=cipher.encrypt(envelope),
-                )
-            )
+            identifier = uuid.uuid4()
+            secret = create_value(session, org, "account_cookies", serialized_cookies(item))
+            ref = secret["id"]
             session.execute(
                 insert(social_accounts).values(
                     id=identifier,
@@ -225,6 +209,16 @@ def account_metadata(row):
             "status",
             "created_at",
             "has_cookies",
+            "credential_ref_id",
+            "version",
+            "updated_at",
+            "archived_at",
+            "notes",
+            "lifecycle_state",
+            "persona_confirmed_at",
+            "registered_at",
+            "last_incident_at",
+            "replaces_account_id",
         )
     }
 
@@ -232,7 +226,9 @@ def account_metadata(row):
 def account_query(org):
     has_cookies = (
         select(encrypted_cookies.c.id)
+        .join(secret_references, secret_references.c.id == encrypted_cookies.c.secret_ref_id)
         .where(
+            secret_references.c.revoked_at.is_(None),
             encrypted_cookies.c.organization_id == org,
             encrypted_cookies.c.secret_ref_id == social_accounts.c.credential_ref_id,
         )
@@ -241,3 +237,66 @@ def account_query(org):
     return select(social_accounts, has_cookies.label("has_cookies")).where(
         social_accounts.c.organization_id == org
     )
+
+
+def replacement_payload(body, version):
+    if version != "cookies-v2":
+        raise AppError(409, "E_IDEMPOTENCY_CONFLICT", "Key was used for a different request type.")
+    return {
+        **body.model_dump(mode="json", exclude={"cookies"}),
+        "cookie_fingerprint": hmac.digest(
+            fingerprint_key(),
+            json.dumps(serialized_cookies(body), sort_keys=True).encode(),
+            "sha256",
+        ).hex(),
+    }
+
+
+def replace_cookies(session, principal, identifier, body):
+    from pydantic import ValidationError
+    from sqlalchemy import update
+
+    from core import accounts
+    from core import commands as cmd
+    from core.account_states import incident
+
+    org = principal.organization_id
+    account = cmd.get(session, social_accounts, org, identifier, active=True)
+    cmd.check_version(account, body.expected_version)
+    if not account["external_id"] or not account["login"] or account["lifecycle_state"] == "retire":
+        raise AppError(
+            409,
+            "E_ACCOUNT_IDENTITY",
+            "Cookie replacement requires an existing account identity and login.",
+        )
+    try:
+        validated = ImportedAccount(
+            platform=account["platform"],
+            external_id=account["external_id"],
+            login=account["login"],
+            cookies=body.cookies,
+        )
+    except ValidationError:
+        raise AppError(422, "E_VALIDATION", "Cookies do not match the account platform.") from None
+    if account["credential_ref_id"]:
+        old = cmd.get(session, secret_references, org, account["credential_ref_id"])
+        if old["purpose"] != "account_cookies":
+            raise AppError(409, "E_SECRET_PURPOSE", "Account uses a different credential type.")
+        if old["revoked_at"] is None:
+            cmd.change(session, secret_references, old, revoked_at=cmd.now())
+    reference = create_value(session, org, "account_cookies", serialized_cookies(validated))
+    session.execute(
+        update(social_accounts)
+        .where(social_accounts.c.id == identifier, social_accounts.c.organization_id == org)
+        .values(credential_ref_id=reference["id"])
+    )
+    incident(session, principal, account, "cookies.replaced", body.reason)
+    cmd.event(
+        session,
+        principal,
+        identifier,
+        "credentials.referenced",
+        body.reason,
+        {"previous_ref": account["credential_ref_id"], "new_ref": reference["id"]},
+    )
+    return accounts.result(session, org, identifier)

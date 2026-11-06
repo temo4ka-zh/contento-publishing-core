@@ -11,7 +11,27 @@ from core.config import settings
 from core.schema import api_keys
 
 SCOPES = frozenset(
-    {"identity:read", "personas:read", "personas:write", "accounts:import", "accounts:read"}
+    {
+        "identity:read",
+        "personas:read",
+        "personas:write",
+        "accounts:import",
+        "accounts:read",
+        "accounts:write",
+        "accounts:confirm",
+        "accounts:admin",
+        "accounts:events",
+        "accounts:transition",
+        "secrets:read",
+        "secrets:write",
+        "secrets:admin",
+        "resources:read",
+        "resources:write",
+        "resources:admin",
+        "budgets:read",
+        "budgets:write",
+        "budgets:use",
+    }
 )
 
 

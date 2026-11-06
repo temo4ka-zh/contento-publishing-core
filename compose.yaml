@@ -12,6 +12,10 @@ x-app: &app
     S3_BUCKET: publishing-media
     ENABLE_DOCS: 'true'
     COOKIE_ENCRYPTION_KEY: ${COOKIE_ENCRYPTION_KEY:-}
+    IMPORT_FINGERPRINT_KEY: ${IMPORT_FINGERPRINT_KEY:-}
+    SECRET_ACTIVE_KEY_ID: ${SECRET_ACTIVE_KEY_ID:-legacy}
+    SECRET_KEYRING_JSON: ${SECRET_KEYRING_JSON:-}
+    ENABLE_SIMULATION_EVENTS: ${ENABLE_SIMULATION_EVENTS:-false}
   read_only: true
   tmpfs:
     - /tmp
@@ -85,6 +89,7 @@ services:
     environment:
       <<: *app-env
       PYTEST_ADDOPTS: '-p no:cacheprovider'
+      ENABLE_SIMULATION_EVENTS: 'true'
     command: [python, -m, tests.run]
     depends_on:
       gateway:
