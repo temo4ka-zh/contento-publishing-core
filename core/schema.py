@@ -817,3 +817,139 @@ publication_result_receipts = sa.Table(
     sa.CheckConstraint("octet_length(body) BETWEEN 2 AND 1048576", name="body_size"),
     sa.CheckConstraint("body_sha256 ~ '^[a-f0-9]{64}$'", name="body_sha256"),
 )
+
+
+# Stage 0 storage contracts. All references to accounts and tasks are workspace-local.
+def workspace_binding_fk():
+    return sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"])
+
+
+account_profiles = sa.Table(
+    "account_profiles",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("profile_ref", sa.String(200), nullable=False),
+    created(),
+    workspace_binding_fk(),
+    local_fk("account_id", "social_accounts"),
+    sa.UniqueConstraint("organization_id", "account_id"),
+    sa.UniqueConstraint("organization_id", "profile_ref"),
+    sa.UniqueConstraint("organization_id", "account_id", "id"),
+    sa.CheckConstraint("length(trim(profile_ref)) > 0", name="nonempty_profile_ref"),
+)
+
+profile_sessions = sa.Table(
+    "profile_sessions",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("profile_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("ended_at", sa.DateTime(timezone=True)),
+    created(),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "account_id", "profile_id"],
+        ["account_profiles.organization_id", "account_profiles.account_id", "account_profiles.id"],
+    ),
+    sa.CheckConstraint("ended_at IS NULL OR ended_at >= created_at", name="session_time"),
+)
+sa.Index(
+    "uq_profile_session_open",
+    "organization_id",
+    "profile_id",
+    unique=True,
+    postgresql_where=profile_sessions.c.ended_at.is_(None),
+    _table=profile_sessions,
+)
+
+account_plans = sa.Table(
+    "account_plans",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("starts_on", sa.Date, nullable=False),
+    sa.Column("ends_on", sa.Date, nullable=False),
+    created(),
+    workspace_binding_fk(),
+    local_fk("account_id", "social_accounts"),
+    sa.UniqueConstraint("organization_id", "account_id", "id"),
+    sa.CheckConstraint("ends_on >= starts_on", name="plan_dates"),
+)
+
+account_plan_days = sa.Table(
+    "account_plan_days",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("plan_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("day_number", sa.SmallInteger, nullable=False),
+    sa.Column("unit_limit", sa.Integer, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "account_id", "plan_id"],
+        ["account_plans.organization_id", "account_plans.account_id", "account_plans.id"],
+    ),
+    sa.UniqueConstraint("organization_id", "plan_id", "day_number"),
+    sa.UniqueConstraint("organization_id", "account_id", "id"),
+    sa.CheckConstraint("day_number BETWEEN 1 AND 14 AND unit_limit >= 0", name="day_budget"),
+)
+
+account_job_records = sa.Table(
+    "account_job_records",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("plan_day_id", UUID(as_uuid=True)),
+    sa.Column("task_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("activity", sa.String(80), nullable=False),
+    sa.Column("outcome", sa.String(20), nullable=False, server_default="pending"),
+    sa.Column("resolved_at", sa.DateTime(timezone=True)),
+    created(),
+    workspace_binding_fk(),
+    local_fk("account_id", "social_accounts"),
+    local_fk("task_id", "tasks"),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "account_id", "plan_day_id"],
+        [
+            "account_plan_days.organization_id",
+            "account_plan_days.account_id",
+            "account_plan_days.id",
+        ],
+    ),
+    sa.UniqueConstraint("organization_id", "task_id"),
+    sa.CheckConstraint("length(trim(activity)) > 0", name="activity_required"),
+    sa.CheckConstraint(
+        "outcome IN ('pending','completed','skipped','failed') AND ((outcome = 'pending') = (resolved_at IS NULL))",
+        name="resolved_outcome",
+    ),
+)
+
+account_pair_assessments = sa.Table(
+    "account_pair_assessments",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("first_account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("second_account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("score", sa.SmallInteger, nullable=False),
+    sa.Column("assessed_at", sa.DateTime(timezone=True), nullable=False),
+    created(),
+    workspace_binding_fk(),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "first_account_id"],
+        ["social_accounts.organization_id", "social_accounts.id"],
+        name="fk_pair_first_account_id",
+    ),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "second_account_id"],
+        ["social_accounts.organization_id", "social_accounts.id"],
+        name="fk_pair_second_account_id",
+    ),
+    sa.UniqueConstraint("organization_id", "first_account_id", "second_account_id", "assessed_at"),
+    sa.CheckConstraint("first_account_id < second_account_id", name="canonical_pair"),
+    sa.CheckConstraint("score BETWEEN 0 AND 100", name="score_range"),
+)

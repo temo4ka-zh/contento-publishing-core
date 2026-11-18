@@ -20,6 +20,7 @@ from api.middleware import GatewayMiddleware
 from api.openapi import install as install_openapi
 from api.routes import (
     accounts,
+    activity,
     auth,
     budgets,
     bulk,
@@ -108,7 +109,7 @@ def ready(request: Request):
         with request.app.state.engine.connect() as connection:
             checks["postgres"] = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0009"
+                == "0010"
             )
     except Exception:
         checks["postgres"] = False
@@ -159,6 +160,7 @@ routers = (
     auth.router,
     personas.router,
     accounts.router,
+    activity.router,
     resources.router,
     secrets.router,
     budgets.router,
