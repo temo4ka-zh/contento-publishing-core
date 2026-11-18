@@ -13,50 +13,81 @@ import { ErrorNotice, states, useAction } from "./ui";
 import "./style.css";
 
 type Session = { api: Api; identity: Identity };
-function Login({ enter }: { enter: (session: Session) => void }) {
+type LoginConfig = { sso_enabled: boolean; service_login_enabled: boolean };
+function Login({
+  enter,
+  config,
+}: {
+  enter: (session: Session) => void;
+  config: LoginConfig;
+}) {
   const [key, setKey] = useState("");
   const action = useAction();
   return (
     <main className="login">
-      <form
-        className="login-card fields"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void action.run(async () => {
-            const api = new Api(key.trim());
-            setKey("");
-            const identity = await api.whoami();
-            if (!identity.scopes.includes("accounts:read"))
-              throw new ApiError("E_FORBIDDEN", 403);
-            enter({ api, identity });
-          });
-        }}
-      >
+      <section className="login-card fields">
         <div className="kicker">Contento · Publishing Core</div>
-        <h1>Служебный вход</h1>
+        <h1>Вход в рабочее пространство</h1>
         <p>
-          Учебная панель управления аккаунтами. Используйте выданный
-          администратором ключ доступа.
+          После входа выберите workspace в Contento. Доступ к панели выдаёт
+          администратор.
         </p>
-        <label>
-          API-ключ
-          <input
-            type="password"
-            required
-            autoComplete="off"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </label>
-        <ErrorNotice error={action.error} />
-        <button className="primary" disabled={action.busy || !key.trim()}>
-          Войти
-        </button>
-        <p className="hint">
-          Ключ хранится только в памяти страницы. После перезагрузки потребуется
-          повторный вход. Общий вход с Contento будет подключён отдельно.
-        </p>
-      </form>
+        {config.sso_enabled ? (
+          <a className="primary" href="/auth/contento/login">
+            Войти через Contento
+          </a>
+        ) : (
+          <p>Вход через Contento ещё не настроен.</p>
+        )}
+        {new URLSearchParams(window.location.search).has("login_error") && (
+          <p role="alert">
+            Не удалось завершить вход. Проверьте допуск к выбранному workspace
+            или начните вход заново.
+          </p>
+        )}
+      </section>
+      {config.service_login_enabled && (
+        <form
+          className="login-card fields"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void action.run(async () => {
+              const api = new Api(key.trim());
+              setKey("");
+              const identity = await api.whoami();
+              if (!identity.scopes.includes("accounts:read"))
+                throw new ApiError("E_FORBIDDEN", 403);
+              enter({ api, identity });
+            });
+          }}
+        >
+          <div className="kicker">Contento · Publishing Core</div>
+          <h1>Служебный вход</h1>
+          <p>
+            Учебная панель управления аккаунтами. Используйте выданный
+            администратором ключ доступа.
+          </p>
+          <label>
+            API-ключ
+            <input
+              type="password"
+              required
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </label>
+          <ErrorNotice error={action.error} />
+          <button className="primary" disabled={action.busy || !key.trim()}>
+            Войти
+          </button>
+          <p className="hint">
+            Ключ хранится только в памяти страницы. После перезагрузки
+            потребуется повторный вход. Служебный ключ не заменяет
+            пользовательский вход через Contento.
+          </p>
+        </form>
+      )}
     </main>
   );
 }
@@ -65,7 +96,8 @@ function Directory({
   api,
   identity,
   logout,
-}: Session & { logout: () => void }) {
+}: Session & { logout: () => Promise<void> }) {
+  const exit = useAction();
   const [page, setPage] = useState<AccountPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -131,8 +163,19 @@ function Directory({
       </aside>
       <main className="main">
         <header className="topbar">
-          <span>Рабочее пространство / Аккаунты</span>
-          <button className="secondary" onClick={logout}>
+          <span>
+            {identity.workspace_name || "Локальная организация"} / Аккаунты
+          </span>
+          {identity.auth_kind === "contento" && (
+            <a className="secondary" href="/auth/contento/login">
+              Сменить workspace
+            </a>
+          )}
+          <button
+            className="secondary"
+            disabled={exit.busy}
+            onClick={() => void exit.run(logout)}
+          >
             Выйти
           </button>
         </header>
@@ -160,7 +203,7 @@ function Directory({
               )}
             </div>
           </div>
-          <ErrorNotice error={error} />
+          <ErrorNotice error={exit.error || error} />
           <section className="directory section-button" aria-busy={loading}>
             <div className="section-heading">
               <div>
@@ -392,9 +435,71 @@ function Directory({
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [config, setConfig] = useState<LoginConfig | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const enter = (next: Session) => {
+    next.api.onUnauthorized = () => setSession(null);
+    setSession(next);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const response = await fetch("/auth/config", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!response.ok)
+          throw new Error("Не удалось загрузить настройки входа.");
+        const value: LoginConfig = await response.json();
+        if (!active) return;
+        setConfig(value);
+        if (
+          value.sso_enabled &&
+          !new URLSearchParams(window.location.search).has("login_error")
+        ) {
+          const api = new Api();
+          try {
+            const identity = await api.whoami();
+            if (active && identity.scopes.includes("accounts:read"))
+              enter({ api, identity });
+          } catch (error) {
+            if (
+              active &&
+              (!(error instanceof ApiError) || error.status !== 401)
+            )
+              setError(error);
+          }
+        }
+      } catch (error) {
+        if (active) setError(error);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!config)
+    return (
+      <main className="login">
+        <p>Загрузка настроек входа…</p>
+        <ErrorNotice error={error} />
+      </main>
+    );
   return session ? (
-    <Directory {...session} logout={() => setSession(null)} />
+    <Directory
+      key={session.identity.organization_id}
+      {...session}
+      logout={async () => {
+        await session.api.logout();
+        setSession(null);
+      }}
+    />
   ) : (
-    <Login enter={setSession} />
+    <>
+      <ErrorNotice error={error} />
+      <Login enter={enter} config={config} />
+    </>
   );
 }

@@ -7,6 +7,10 @@
 .ruff_cache
 secrets
 *.log
+# Local SSO fixtures contain credentials, session state and acceptance screenshots.
+.local-integration
+*.key
+*.pem
 
 node_modules
 apps/*/node_modules

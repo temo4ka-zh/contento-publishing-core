@@ -29,6 +29,8 @@ function server(
   const calls: { path: string; init: RequestInit }[] = [];
   const fetcher = vi.fn(async (input: string, init: RequestInit = {}) => {
     calls.push({ path: input, init });
+    if (input === "/auth/config")
+      return response({ sso_enabled: false, service_login_enabled: true });
     if (input === "/v1/whoami")
       return response({ organization_id: "org", key_id: "key", scopes });
     if (input.startsWith("/v1/accounts?"))
@@ -76,7 +78,10 @@ function server(
   return { calls, fetcher };
 }
 async function login(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("API-ключ"), "pub_test_synthetic");
+  await user.type(
+    await screen.findByLabelText("API-ключ"),
+    "pub_test_synthetic",
+  );
   await user.click(screen.getByRole("button", { name: "Войти" }));
   await screen.findByText("@author");
 }
@@ -188,4 +193,93 @@ test("истёкший preview не разрешает применение", as
   expect(
     screen.getByRole("button", { name: "Применить изменения" }),
   ).toBeDisabled();
+});
+
+test("восстанавливает вход Contento и показывает workspace без ввода ключа", async () => {
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === "/auth/config")
+      return response({ sso_enabled: true, service_login_enabled: false });
+    if (path === "/v1/whoami")
+      return response({
+        organization_id: "org",
+        key_id: null,
+        auth_kind: "contento",
+        workspace_id: "ws",
+        workspace_name: "Компания",
+        csrf_token: "csrf-test",
+        scopes: ["accounts:read"],
+      });
+    if (path.startsWith("/v1/accounts?"))
+      return response({
+        items: [account],
+        total: 1,
+        cities: [],
+        limit: 50,
+        offset: 0,
+      });
+    if (path === "/auth/logout") return response({ logged_out: true });
+    throw new Error(path);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<App />);
+  await screen.findByText("Компания / Аккаунты");
+  expect(screen.queryByLabelText("API-ключ")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Сменить workspace" }),
+  ).toHaveAttribute("href", "/auth/contento/login");
+  await userEvent.click(screen.getByRole("button", { name: "Выйти" }));
+  await screen.findByRole("link", { name: "Войти через Contento" });
+  expect(fetcher).toHaveBeenCalledWith(
+    "/auth/logout",
+    expect.objectContaining({
+      credentials: "same-origin",
+      headers: expect.objectContaining({ "X-CSRF-Token": "csrf-test" }),
+    }),
+  );
+});
+
+test("отзыв сессии убирает данные workspace из интерфейса", async () => {
+  let revoked = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/auth/config")
+        return response({ sso_enabled: true, service_login_enabled: false });
+      if (path === "/v1/whoami")
+        return response({
+          organization_id: "org",
+          auth_kind: "contento",
+          scopes: ["accounts:read"],
+        });
+      if (path.startsWith("/v1/accounts?"))
+        return revoked
+          ? response({ error: { code: "E_UNAUTHORIZED" } }, 401)
+          : response({ items: [account], total: 1, cities: [] });
+      throw new Error(path);
+    }),
+  );
+  render(<App />);
+  await screen.findByText("@author");
+  revoked = true;
+  await userEvent.click(
+    screen.getByRole("button", { name: "Обновить список" }),
+  );
+  await screen.findByRole("link", { name: "Войти через Contento" });
+  expect(screen.queryByText("@author")).not.toBeInTheDocument();
+});
+
+test("клиент cookie-сессии отправляет CSRF, но не Bearer токен", async () => {
+  const fetcher = vi.fn(async (path: string, _init?: RequestInit) =>
+    response(
+      path === "/v1/whoami" ? { scopes: [], csrf_token: "csrf-only" } : {},
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const api = new Api();
+  await api.whoami();
+  await api.mutate("/v1/personas", { name: "Example" });
+  const init = fetcher.mock.calls[1][1] as RequestInit;
+  expect(init.credentials).toBe("same-origin");
+  expect(init.headers).toHaveProperty("X-CSRF-Token", "csrf-only");
+  expect(init.headers).not.toHaveProperty("Authorization");
 });

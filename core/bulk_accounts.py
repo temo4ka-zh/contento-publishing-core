@@ -88,6 +88,7 @@ def preview(session, principal, body):
         .values(
             organization_id=principal.organization_id,
             api_key_id=principal.key_id,
+            user_id=principal.user_id,
             payload=payload,
             results=results,
             expires_at=expires_at,
@@ -110,7 +111,7 @@ def preview(session, principal, body):
 
 def apply(session, principal, body):
     row = cmd.get(session, bulk_previews, principal.organization_id, body.preview_id)
-    if row["api_key_id"] != principal.key_id:
+    if row["api_key_id"] != principal.key_id or row["user_id"] != principal.user_id:
         raise AppError(404, "E_NOT_FOUND", "Preview not found.")
     if row["consumed_at"]:
         raise AppError(409, "E_PREVIEW_USED", "Preview has already been applied.")

@@ -55,6 +55,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Config */
+        get: operations["config_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/contento/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login */
+        get: operations["login_auth_contento_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/contento/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Callback */
+        get: operations["callback_auth_contento_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/personas": {
         parameters: {
             query?: never;
@@ -587,6 +655,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/execution-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sources */
+        get: operations["list_sources_v1_execution_sources_get"];
+        put?: never;
+        /** Create Source */
+        post: operations["create_source_v1_execution_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/execution-sources/{source_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Source */
+        post: operations["revoke_source_v1_execution_sources__source_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/execution-observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Observation */
+        post: operations["receive_observation_v1_execution_observations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{account_id}/execution-observation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Observation */
+        get: operations["read_observation_v1_accounts__account_id__execution_observation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/contento/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reserve Publication */
+        post: operations["reserve_publication_v1_integrations_contento_admissions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/contento/admissions/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Dispatch */
+        post: operations["check_dispatch_v1_integrations_contento_admissions__id__dispatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/contento/admissions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Publication */
+        post: operations["revoke_publication_v1_integrations_contento_admissions__id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/contento/admissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Admission */
+        get: operations["read_admission_v1_integrations_contento_admissions__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/contento/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive Publication Result */
+        post: operations["receive_publication_result_v1_integrations_contento_results_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -697,6 +919,84 @@ export interface components {
             city?: string | null;
             /** Resource Id */
             resource_id?: string | null;
+        };
+        /** AdmissionReceipt */
+        AdmissionReceipt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            reference: components["schemas"]["PublicationReference"];
+            /**
+             * Executor Id
+             * Format: uuid
+             */
+            executor_id: string;
+            binding: components["schemas"]["ExecutionBinding"];
+            /**
+             * Observation Id
+             * Format: uuid
+             */
+            observation_id: string;
+            /**
+             * Budget Entry Id
+             * Format: uuid
+             */
+            budget_entry_id: string;
+            /**
+             * Budget State
+             * @enum {string}
+             */
+            budget_state: "reserved" | "unknown" | "committed" | "released";
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "reserved" | "dispatch_authorized" | "awaiting_result" | "confirmed" | "not_published" | "revoked";
+            /** Version */
+            version: number;
+            /**
+             * Reserved At
+             * Format: date-time
+             */
+            reserved_at: string;
+            /** Dispatch Id */
+            dispatch_id?: string | null;
+            /** Dispatch Authorized At */
+            dispatch_authorized_at?: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
+            /**
+             * Latest Result Revision
+             * @default 0
+             */
+            latest_result_revision: number;
+        };
+        /** AdmissionRequest */
+        AdmissionRequest: {
+            reference: components["schemas"]["PublicationReference"];
+            /** Media */
+            media: components["schemas"]["VideoMediaReference"] | components["schemas"]["RenderMediaReference"];
+            /**
+             * Executor Id
+             * Format: uuid
+             */
+            executor_id: string;
+        };
+        /** AdmissionRevoke */
+        AdmissionRevoke: {
+            /** Expected Version */
+            expected_version: number;
+            /** Reason */
+            reason: string;
+        };
+        /** AuthConfigOut */
+        AuthConfigOut: {
+            /** Sso Enabled */
+            sso_enabled: boolean;
+            /** Service Login Enabled */
+            service_login_enabled: boolean;
         };
         /** BudgetPolicy */
         BudgetPolicy: {
@@ -842,6 +1142,16 @@ export interface components {
             /** Message */
             message: string;
         };
+        /**
+         * ContainerFacts
+         * @description These are properties of the shared server, not persona requirements.
+         */
+        ContainerFacts: {
+            /** Timezone */
+            timezone: string;
+            /** Locale */
+            locale: string;
+        };
         /** Cookie */
         Cookie: {
             /** Name */
@@ -889,6 +1199,11 @@ export interface components {
             /** Cookies */
             cookies: components["schemas"]["Cookie"][];
         };
+        /** DispatchCheck */
+        DispatchCheck: {
+            /** Expected Version */
+            expected_version: number;
+        };
         /** EventOut */
         EventOut: {
             /**
@@ -905,6 +1220,8 @@ export interface components {
             kind: string;
             /** Reason */
             reason: string;
+            /** Actor User Id */
+            actor_user_id?: string | null;
             /** Actor Key Id */
             actor_key_id: string | null;
             /** Details */
@@ -916,6 +1233,72 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * ExecutionBinding
+         * @description Expected values come from Core's trusted state, never the submitted report.
+         */
+        ExecutionBinding: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Executor Id
+             * Format: uuid
+             */
+            executor_id: string;
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Credential Ref Id */
+            credential_ref_id: string | null;
+            /** Credential Version */
+            credential_version: number | null;
+        };
+        /**
+         * ExecutionObservation
+         * @description A typed report is still only a claim until checked at the trusted boundary.
+         */
+        ExecutionObservation: {
+            /**
+             * Observation Id
+             * Format: uuid
+             */
+            observation_id: string;
+            binding: components["schemas"]["ExecutionBinding"];
+            /**
+             * Source Kind
+             * @constant
+             */
+            source_kind: "contento_container";
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "success" | "error";
+            network?: components["schemas"]["NetworkFacts"] | null;
+            container?: components["schemas"]["ContainerFacts"] | null;
+            /** Error Code */
+            error_code?: ("connection_failed" | "authentication_failed" | "timeout" | "network_facts_unavailable" | "container_facts_unavailable") | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -938,13 +1321,26 @@ export interface components {
              * Format: uuid
              */
             organization_id: string;
-            /**
-             * Key Id
-             * Format: uuid
-             */
-            key_id: string;
+            /** Key Id */
+            key_id: string | null;
             /** Scopes */
             scopes: string[];
+            /** User Id */
+            user_id?: string | null;
+            /** Contento User Id */
+            contento_user_id?: string | null;
+            /** Workspace Id */
+            workspace_id?: string | null;
+            /** Workspace Name */
+            workspace_name?: string | null;
+            /**
+             * Auth Kind
+             * @default api_key
+             * @enum {string}
+             */
+            auth_kind: "api_key" | "contento";
+            /** Csrf Token */
+            csrf_token?: string | null;
         };
         /** ImportedAccount */
         ImportedAccount: {
@@ -964,12 +1360,31 @@ export interface components {
             /** Cookies */
             cookies: components["schemas"]["Cookie"][];
         };
+        /** LogoutOut */
+        LogoutOut: {
+            /** Logged Out */
+            logged_out: boolean;
+        };
         /** NetworkCommand */
         NetworkCommand: {
             /** Expected Version */
             expected_version: number;
             /** Reason */
             reason: string;
+        };
+        /** NetworkFacts */
+        NetworkFacts: {
+            /**
+             * Exit Ip
+             * Format: ipvanyaddress
+             */
+            exit_ip: string;
+            /** Country */
+            country: string;
+            /** Asn */
+            asn: number;
+            /** Source */
+            source: string;
         };
         /** NetworkOut */
         NetworkOut: {
@@ -982,12 +1397,85 @@ export interface components {
             /** Activated At */
             activated_at: string | null;
         };
+        /** NoPostEvidence */
+        NoPostEvidence: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "not_dispatched" | "provider_absence";
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Source */
+            source: string;
+            /** Provider Status */
+            provider_status?: ("rejected" | "error" | "expired") | null;
+        };
         /** NoteEdit */
         NoteEdit: {
             /** Expected Version */
             expected_version: number;
             /** Notes */
             notes: string;
+        };
+        /** ObservationReadout */
+        ObservationReadout: {
+            /**
+             * Executor Id
+             * Format: uuid
+             */
+            executor_id: string;
+            /**
+             * Source Mode
+             * @enum {string}
+             */
+            source_mode: "synthetic" | "live";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "usable" | "missing_resource" | "missing" | "untrusted_source" | "binding_mismatch" | "resource_changed" | "clock_invalid" | "stale" | "report_error" | "source_revoked" | "resource_unavailable" | "synthetic";
+            /** Usable */
+            usable: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            observation: components["schemas"]["ExecutionObservation"] | null;
+        };
+        /** ObservationReceipt */
+        ObservationReceipt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Observed Status
+             * @enum {string}
+             */
+            observed_status: "success" | "error";
         };
         /** PersonaAttributes */
         PersonaAttributes: {
@@ -1165,6 +1653,108 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ProviderGetEvidence */
+        ProviderGetEvidence: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "verified";
+            /**
+             * Method
+             * @constant
+             */
+            method: "provider_get";
+            /** Platform Post Id */
+            platform_post_id: string;
+            /**
+             * Verified At
+             * Format: date-time
+             */
+            verified_at: string;
+            /** Source */
+            source: string;
+        };
+        /** PublicationObservation */
+        PublicationObservation: {
+            reference: components["schemas"]["PublicationReference"];
+            /**
+             * Publisher Status
+             * @enum {string}
+             */
+            publisher_status: "PAUSED" | "PENDING" | "PUBLISHING" | "UNKNOWN" | "PUBLISHED" | "FAILED" | "CANCELLED";
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Platform Post Id */
+            platform_post_id?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Verification */
+            verification?: components["schemas"]["UnverifiedResult"] | components["schemas"]["ProviderGetEvidence"];
+        };
+        /** PublicationReference */
+        PublicationReference: {
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Contento Workspace Id */
+            contento_workspace_id: string;
+            /**
+             * Core Account Id
+             * Format: uuid
+             */
+            core_account_id: string;
+            /** Contento Social Account Id */
+            contento_social_account_id: string;
+            /** Contento Publication Id */
+            contento_publication_id: string;
+        };
+        /** PublicationResultEvent */
+        PublicationResultEvent: {
+            /**
+             * Protocol Version
+             * @constant
+             */
+            protocol_version: 1;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+            /**
+             * Executor Id
+             * Format: uuid
+             */
+            executor_id: string;
+            /** Revision */
+            revision: number;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Dispatch Id */
+            dispatch_id: string | null;
+            publication: components["schemas"]["PublicationObservation"];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "verified_post" | "no_post" | "unknown";
+            no_post_evidence?: components["schemas"]["NoPostEvidence"] | null;
+            /** Failure Code */
+            failure_code?: ("E_INTEGRATION_NOT_READY" | "E_ADMISSION_UNAVAILABLE" | "E_ACCOUNT_NOT_READY" | "E_CONNECTION_UNAVAILABLE" | "E_RESOURCE_CHANGED" | "E_OBSERVATION_INVALID" | "E_BUDGET_EXHAUSTED" | "E_ADMISSION_REVOKED" | "E_DISPATCH_ALREADY_AUTHORIZED" | "E_PROVIDER_REJECTED" | "E_EXTERNAL_OUTCOME_UNKNOWN" | "E_RESULT_NOT_FOUND" | "E_RESULT_CONFLICT" | "E_EVENT_SIGNATURE" | "E_EVENT_TIME" | "E_EVENT_WORKSPACE") | null;
+        };
         /** RegistrationEvent */
         RegistrationEvent: {
             /** Expected Version */
@@ -1190,6 +1780,18 @@ export interface components {
              * @constant
              */
             source: "simulation";
+        };
+        /** RenderMediaReference */
+        RenderMediaReference: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "render_job";
+            /** Script Id */
+            script_id: string;
+            /** Render Job Id */
+            render_job_id: string;
         };
         /** ReservationOut */
         ReservationOut: {
@@ -1297,6 +1899,31 @@ export interface components {
              */
             created_at: string;
         };
+        /** ResultReceipt */
+        ResultReceipt: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Admission Id
+             * Format: uuid
+             */
+            admission_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "duplicate" | "outdated";
+            /** Applied Revision */
+            applied_revision: number;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+        };
         /** RevisePersona */
         RevisePersona: {
             /** Expected Version */
@@ -1374,6 +2001,69 @@ export interface components {
              */
             result: "committed" | "released" | "unknown";
         };
+        /** SourceCreate */
+        SourceCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Api Key Id
+             * Format: uuid
+             */
+            api_key_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "synthetic" | "live";
+        };
+        /** SourceList */
+        SourceList: {
+            /** Items */
+            items: components["schemas"]["SourceOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** SourceOut */
+        SourceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Api Key Id
+             * Format: uuid
+             */
+            api_key_id: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "contento_container";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "synthetic" | "live";
+            /** Version */
+            version: number;
+            /** Revoked At */
+            revoked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Transition */
         Transition: {
             /** Expected Version */
@@ -1385,6 +2075,16 @@ export interface components {
              * @enum {string}
              */
             target: "registering" | "warmup" | "active" | "active_anchor" | "quarantine" | "reanimate" | "retire";
+        };
+        /** UnverifiedResult */
+        UnverifiedResult: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "not_checked" | "unavailable";
+            /** Checked At */
+            checked_at?: string | null;
         };
         /** UsageOut */
         UsageOut: {
@@ -1418,6 +2118,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VideoMediaReference */
+        VideoMediaReference: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "video_job";
+            /** Script Id */
+            script_id: string;
+            /** Video Job Id */
+            video_job_id: string;
         };
         ErrorEnvelope: {
             error: {
@@ -1554,6 +2266,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    config_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfigOut"];
+                };
+            };
+        };
+    };
+    login_auth_contento_login_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    callback_auth_contento_callback_get: {
+        parameters: {
+            query?: {
+                state?: string;
+                iss?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutOut"];
                 };
             };
         };
@@ -4697,6 +5490,905 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkApplyOut"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_sources_v1_execution_sources_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceList"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    create_source_v1_execution_sources_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revoke_source_v1_execution_sources__source_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receive_observation_v1_execution_observations_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExecutionObservation"];
+            };
+        };
+        responses: {
+            /** @description Already stored observation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationReceipt"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationReceipt"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_observation_v1_accounts__account_id__execution_observation_get: {
+        parameters: {
+            query: {
+                executor_id: string;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservationReadout"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reserve_publication_v1_integrations_contento_admissions_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionReceipt"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    check_dispatch_v1_integrations_contento_admissions__id__dispatch_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionReceipt"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revoke_publication_v1_integrations_contento_admissions__id__revoke_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdmissionRevoke"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionReceipt"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    read_admission_v1_integrations_contento_admissions__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionReceipt"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope (no input or credential values) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receive_publication_result_v1_integrations_contento_results_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-contento-key-id": string;
+                "x-contento-sent-at": string;
+                "x-contento-signature": string;
+                "idempotency-key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationResultEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultReceipt"];
                 };
             };
             /** @description Error envelope (no input or credential values) */

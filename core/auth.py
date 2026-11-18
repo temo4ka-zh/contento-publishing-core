@@ -13,6 +13,12 @@ from core.schema import api_keys
 SCOPES = frozenset(
     {
         "identity:read",
+        "publishing:read",
+        "publishing:admit",
+        "publishing:admin",
+        "observations:read",
+        "observations:write",
+        "observations:admin",
         "personas:read",
         "personas:write",
         "accounts:import",
@@ -37,9 +43,17 @@ SCOPES = frozenset(
 
 @dataclass(frozen=True)
 class Principal:
-    key_id: UUID
+    key_id: UUID | None
     organization_id: UUID
     scopes: frozenset[str]
+    user_id: UUID | None = None
+    workspace_id: str | None = None
+    contento_user_id: str | None = None
+    workspace_name: str | None = None
+
+    @property
+    def actor_id(self):
+        return self.key_id or self.user_id
 
 
 def hash_token(token: str) -> str:

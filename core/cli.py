@@ -121,7 +121,29 @@ def main():
     create.add_argument("--days", type=int, default=30)
     revoke = sub.add_parser("revoke-key")
     revoke.add_argument("key_id", type=uuid.UUID)
+    bind = sub.add_parser("bind-workspace")
+    bind.add_argument("--workspace", required=True)
+    bind.add_argument("--name", required=True)
+    grant = sub.add_parser("grant-user")
+    grant.add_argument("--workspace", required=True)
+    grant.add_argument("--user", required=True)
+    grant.add_argument("--scopes", nargs="+", required=True, choices=sorted(SCOPES))
+    ungrant = sub.add_parser("revoke-user")
+    ungrant.add_argument("user_id", type=uuid.UUID)
     args = parser.parse_args()
+    if args.command in {"bind-workspace", "grant-user", "revoke-user"}:
+        from core.access_admin import create_workspace, grant_user, revoke_user
+
+        with Session(make_engine()) as session, session.begin():
+            if args.command == "bind-workspace":
+                result = create_workspace(session, args.workspace, args.name)
+            elif args.command == "grant-user":
+                result = grant_user(session, args.workspace, args.user, args.scopes)
+            else:
+                revoke_user(session, args.user_id)
+                result = args.user_id
+        print(json.dumps({"id": str(result), "action": args.command}))
+        return
     if args.command == "rotate-secrets":
         from core.secrets import rotate
 

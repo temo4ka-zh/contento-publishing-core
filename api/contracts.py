@@ -273,6 +273,7 @@ class EventOut(BaseModel):
     account_id: UUID
     kind: str
     reason: str
+    actor_user_id: UUID | None = None
     actor_key_id: UUID | None
     details: dict
     created_at: datetime
@@ -370,8 +371,14 @@ class AccountList(BaseModel):
 
 class IdentityOut(BaseModel):
     organization_id: UUID
-    key_id: UUID
+    key_id: UUID | None
     scopes: list[str]
+    user_id: UUID | None = None
+    contento_user_id: str | None = None
+    workspace_id: str | None = None
+    workspace_name: str | None = None
+    auth_kind: Literal["api_key", "contento"] = "api_key"
+    csrf_token: str | None = None
 
 
 class BulkItem(Version):
@@ -437,3 +444,12 @@ NEW_OPERATIONS.extend(
         ("POST", "/v1/accounts/bulk/apply", "accounts:transition", BulkApply, 200),
     ]
 )
+
+
+class AuthConfigOut(BaseModel):
+    sso_enabled: bool
+    service_login_enabled: bool
+
+
+class LogoutOut(BaseModel):
+    logged_out: bool

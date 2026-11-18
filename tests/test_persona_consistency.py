@@ -21,6 +21,23 @@ def test_saved_consistent_persona_reports_unverified_asn(client, tenant_factory)
     assert report.status_code == 200
     assert report.json()["warnings"] == []
     assert "asn_geolocation" in report.json()["unverified"]
+    assert "network_observation" in report.json()["unverified"]
+    assert "device_observation" in report.json()["unverified"]
+    assert report.json()["status"] == "incomplete"
+
+
+def test_report_does_not_change_saved_persona(client, tenant_factory):
+    _, _, headers = tenant_factory()
+    headers["Idempotency-Key"] = "readonly-persona-report"
+    created = client.post("/v1/personas", headers=headers, json={"name": "Read only"})
+    assert created.status_code == 201
+    url = f"/v1/personas/{created.json()['id']}"
+    before = client.get(url, headers=headers).json()
+    for _ in range(2):
+        report = client.get(url + "/consistency", headers=headers)
+        assert report.status_code == 200
+        assert "device_observation" in report.json()["unverified"]
+    assert client.get(url, headers=headers).json() == before
 
 
 def test_mismatches_are_warnings_and_not_proven_fraud(client, tenant_factory):

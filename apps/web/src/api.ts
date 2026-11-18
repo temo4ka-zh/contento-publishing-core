@@ -12,6 +12,11 @@ export type Report = Schema["ConsistencyReport"];
 export type AccountPage = Schema["AccountList"];
 
 const errors: Record<string, string> = {
+  E_ACCESS_NOT_GRANTED:
+    "Администратор должен выдать доступ к этому пользователю и workspace.",
+  E_CONTENTO_UNAVAILABLE:
+    "Contento не подтвердил доступ. Повторите запрос позже.",
+  E_CSRF: "Обновите страницу и повторите действие.",
   E_RESOURCE_REQUIRED: "Сначала назначьте ресурс аккаунту.",
   E_RESOURCE_OWNED: "Ресурс уже закреплён за другим аккаунтом.",
   E_RESOURCE_ASSIGNMENT: "Назначение ресурса изменилось. Обновите карточку.",
@@ -54,15 +59,21 @@ export class ApiError extends Error {
 export class Api {
   // Only memory. A lost mutation response keeps its key so a manual retry is safe.
   private pending = new Map<string, string>();
-  constructor(private token: string) {}
+  private csrf: string | null = null;
+  onUnauthorized?: () => void;
+  constructor(private token: string | null = null) {}
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let response: Response;
     try {
       response = await fetch(path, {
         ...init,
-        credentials: "omit",
+        credentials: this.token ? "omit" : "same-origin",
         cache: "no-store",
-        headers: { Authorization: `Bearer ${this.token}`, ...init.headers },
+        headers: {
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...(this.csrf ? { "X-CSRF-Token": this.csrf } : {}),
+          ...init.headers,
+        },
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError")
@@ -75,6 +86,11 @@ export class Api {
     }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
+      if (
+        response.status === 401 ||
+        body.error?.code === "E_ACCESS_NOT_GRANTED"
+      )
+        this.onUnauthorized?.();
       throw new ApiError(
         body.error?.code || "E_HTTP",
         response.status,
@@ -110,8 +126,15 @@ export class Api {
       throw error;
     }
   }
-  whoami() {
-    return this.get<Identity>("/v1/whoami");
+  async whoami() {
+    const identity = await this.get<Identity>("/v1/whoami");
+    this.csrf = identity.csrf_token ?? null;
+    return identity;
+  }
+  async logout() {
+    if (!this.token) await this.request("/auth/logout", { method: "POST" });
+    this.pending.clear();
+    this.csrf = null;
   }
   accounts(query: URLSearchParams, signal?: AbortSignal) {
     return this.get<AccountPage>(`/v1/accounts?${query}`, signal);

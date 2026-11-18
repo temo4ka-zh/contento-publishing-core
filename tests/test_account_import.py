@@ -5,7 +5,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 
 from core.config import settings
-from core.schema import audit_events, encrypted_cookies, idempotency_requests
+from core.schema import audit_events, encrypted_cookies, idempotency_requests, secret_references
 
 
 def account(external_id="existing-01", login="existing.author"):
@@ -199,3 +199,55 @@ def test_concurrent_overlapping_batches_do_not_partially_import(client, tenant_f
         responses = list(pool.map(send, range(2)))
     assert sorted(r.status_code for r in responses) == [201, 409]
     assert len(client.get("/v1/accounts", headers=headers).json()["items"]) == 2
+
+
+def test_foreign_persona_in_batch_leaves_no_import_artifacts(client, tenant_factory, engine):
+    _, _, owner = tenant_factory()
+    other_org, _, other = tenant_factory()
+    owner["Idempotency-Key"] = "foreign-persona-create"
+    persona = client.post("/v1/personas", headers=owner, json={"name": "Private"})
+    assert persona.status_code == 201
+    other["Idempotency-Key"] = "foreign-persona-import"
+    foreign = {**account("foreign", "foreign"), "persona_id": persona.json()["id"]}
+    response = client.post(
+        "/v1/accounts/import", headers=other, json={"items": [account(), foreign]}
+    )
+    assert response.status_code == 404
+    assert "synthetic-private-cookie" not in response.text
+    assert client.get("/v1/accounts", headers=other).json()["items"] == []
+    with engine.connect() as connection:
+        for table in (encrypted_cookies, secret_references, audit_events, idempotency_requests):
+            assert (
+                connection.execute(
+                    select(table).where(table.c.organization_id == other_org)
+                ).first()
+                is None
+            )
+
+
+@pytest.mark.parametrize("field", ["workspace_id", "organization_id"])
+@pytest.mark.parametrize("location", ["batch", "item"])
+def test_import_rejects_client_selected_tenant(client, tenant_factory, field, location):
+    _, _, headers = tenant_factory()
+    foreign_org, _, _ = tenant_factory()
+    headers["Idempotency-Key"] = "untrusted-import-tenant"
+    body = {"items": [account()]}
+    target = body if location == "batch" else body["items"][0]
+    target[field] = str(foreign_org)
+    assert client.post("/v1/accounts/import", headers=headers, json=body).status_code == 422
+    assert client.get("/v1/accounts", headers=headers).json()["items"] == []
+
+
+def test_import_replay_is_isolated_even_with_same_key_and_payload(client, tenant_factory):
+    _, _, first = tenant_factory()
+    _, _, second = tenant_factory()
+    body = {"items": [account()]}
+    first["Idempotency-Key"] = second["Idempotency-Key"] = "same-import-key-tenant"
+    a = client.post("/v1/accounts/import", headers=first, json=body)
+    b = client.post("/v1/accounts/import", headers=second, json=body)
+    assert a.status_code == b.status_code == 201
+    assert a.json()["items"][0]["id"] != b.json()["items"][0]["id"]
+    for headers, expected in ((first, a), (second, b)):
+        replay = client.post("/v1/accounts/import", headers=headers, json=body)
+        assert replay.headers["idempotency-replayed"] == "true"
+        assert replay.json() == expected.json()

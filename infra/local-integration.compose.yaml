@@ -1,0 +1,35 @@
+name: contento-local-integration
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: integration
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Use scripts/local_stack.py}
+      POSTGRES_DB: contento_local_sso
+    ports: ['127.0.0.1:55440:5432']
+    volumes: [local-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U integration -d contento_local_sso]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
+    ports: ['127.0.0.1:56389:6379']
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  s3:
+    image: ghcr.io/getmoto/motoserver:5.2.5@sha256:59a1965d845249b04def37a0e2565f9cc6c44543cb89b68e90f28f344b3b0d1a
+    environment:
+      MOTO_PORT: '9000'
+    ports: ['127.0.0.1:59000:9000']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:9000/moto-api/', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  local-db:

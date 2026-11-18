@@ -57,6 +57,7 @@ def event(session, principal, account_id, kind, reason, details=None, **values):
             organization_id=principal.organization_id,
             account_id=account_id,
             actor_key_id=principal.key_id,
+            actor_user_id=principal.user_id,
             kind=kind,
             reason=reason,
             details=jsonable_encoder(details or {}),

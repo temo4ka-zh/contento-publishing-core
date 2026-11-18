@@ -1,0 +1,36 @@
+name: contento-publication-contract
+services:
+  contract-mock:
+    build:
+      context: ..
+    image: ${CORE_CONTRACT_IMAGE:-contento-publishing-core:dev}
+    command: [uvicorn, fixtures.publishing.mock:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --no-proxy-headers]
+    ports:
+      - '127.0.0.1:${CONTRACT_MOCK_PORT:-8091}:8000'
+    # Deliberately load the checkout's contract; image supplies locked dependencies.
+    volumes:
+      - ../api:/app/api:ro
+      - ../core:/app/core:ro
+      - ../fixtures:/app/fixtures:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: '1'
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [mock-only]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  provider-mock:
+    extends:
+      service: contract-mock
+    command: [uvicorn, fixtures.providers.mock:app, --host, 0.0.0.0, --port, '8000', --no-access-log, --no-proxy-headers]
+    ports: !override
+      - '127.0.0.1:${PROVIDER_MOCK_PORT:-8092}:8000'
+    profiles: [providers]
+networks:
+  mock-only:
+    driver: bridge

@@ -1,0 +1,8 @@
+{
+  "purpose": "Public synthetic interoperability fixture; generated using Node crypto",
+  "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "key_id": "01234567-89ab-4cde-8f01-23456789abcd",
+  "sent_at": "1794988800",
+  "body": "{\"event_id\":\"fixture\",\"message\":\"Учебный результат\"}",
+  "signature": "v1=2be01428a47e1e4bfb80e52e601d3c3966d356deb820a7b5ae8b58240da6d014"
+}

@@ -1,0 +1,443 @@
+{
+  "$defs": {
+    "AccountReference": {
+      "additionalProperties": false,
+      "properties": {
+        "contento_social_account_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Social Account Id",
+          "type": "string"
+        },
+        "contento_workspace_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Workspace Id",
+          "type": "string"
+        },
+        "core_account_id": {
+          "format": "uuid",
+          "title": "Core Account Id",
+          "type": "string"
+        },
+        "organization_id": {
+          "format": "uuid",
+          "title": "Organization Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "contento_workspace_id",
+        "core_account_id",
+        "contento_social_account_id"
+      ],
+      "title": "AccountReference",
+      "type": "object"
+    },
+    "ContentoMediaReference": {
+      "additionalProperties": false,
+      "description": "Source-job reference; media.kind is not the video/image/carousel format.",
+      "properties": {
+        "contento_workspace_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Workspace Id",
+          "type": "string"
+        },
+        "media": {
+          "discriminator": {
+            "mapping": {
+              "render_job": "#/$defs/RenderMediaReference",
+              "video_job": "#/$defs/VideoMediaReference"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/VideoMediaReference"
+            },
+            {
+              "$ref": "#/$defs/RenderMediaReference"
+            }
+          ],
+          "title": "Media"
+        },
+        "organization_id": {
+          "format": "uuid",
+          "title": "Organization Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "contento_workspace_id",
+        "media"
+      ],
+      "title": "ContentoMediaReference",
+      "type": "object"
+    },
+    "MetricObservation": {
+      "additionalProperties": false,
+      "description": "One value with availability and its original measurement timestamp.\n\nError/partial observations may retain a known older value, but must preserve\nmeasured_at. checked_at is the latest observation/check, not a replacement\nmeasurement date. Missing values stay null; no implicit zero is introduced.",
+      "properties": {
+        "availability": {
+          "enum": [
+            "available",
+            "partial",
+            "unavailable",
+            "error",
+            "unsupported",
+            "pending"
+          ],
+          "title": "Availability",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
+        "metric": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Metric",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/PublicationReference"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "reference",
+        "metric",
+        "availability",
+        "checked_at",
+        "source"
+      ],
+      "title": "MetricObservation",
+      "type": "object"
+    },
+    "ProviderGetEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "const": "provider_get",
+          "title": "Method",
+          "type": "string"
+        },
+        "platform_post_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Platform Post Id",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "const": "verified",
+          "title": "Status",
+          "type": "string"
+        },
+        "verified_at": {
+          "format": "date-time",
+          "title": "Verified At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "method",
+        "platform_post_id",
+        "verified_at",
+        "source"
+      ],
+      "title": "ProviderGetEvidence",
+      "type": "object"
+    },
+    "PublicationObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "observed_at": {
+          "format": "date-time",
+          "title": "Observed At",
+          "type": "string"
+        },
+        "platform_post_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "pattern": "^\\S+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Platform Post Id"
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Published At"
+        },
+        "publisher_status": {
+          "enum": [
+            "PAUSED",
+            "PENDING",
+            "PUBLISHING",
+            "UNKNOWN",
+            "PUBLISHED",
+            "FAILED",
+            "CANCELLED"
+          ],
+          "title": "Publisher Status",
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/PublicationReference"
+        },
+        "verification": {
+          "discriminator": {
+            "mapping": {
+              "not_checked": "#/$defs/UnverifiedResult",
+              "unavailable": "#/$defs/UnverifiedResult",
+              "verified": "#/$defs/ProviderGetEvidence"
+            },
+            "propertyName": "status"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/UnverifiedResult"
+            },
+            {
+              "$ref": "#/$defs/ProviderGetEvidence"
+            }
+          ],
+          "title": "Verification"
+        }
+      },
+      "required": [
+        "reference",
+        "publisher_status",
+        "observed_at"
+      ],
+      "title": "PublicationObservation",
+      "type": "object"
+    },
+    "PublicationReference": {
+      "additionalProperties": false,
+      "properties": {
+        "contento_publication_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Publication Id",
+          "type": "string"
+        },
+        "contento_social_account_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Social Account Id",
+          "type": "string"
+        },
+        "contento_workspace_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Workspace Id",
+          "type": "string"
+        },
+        "core_account_id": {
+          "format": "uuid",
+          "title": "Core Account Id",
+          "type": "string"
+        },
+        "organization_id": {
+          "format": "uuid",
+          "title": "Organization Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "contento_workspace_id",
+        "core_account_id",
+        "contento_social_account_id",
+        "contento_publication_id"
+      ],
+      "title": "PublicationReference",
+      "type": "object"
+    },
+    "RenderMediaReference": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "render_job",
+          "title": "Kind",
+          "type": "string"
+        },
+        "render_job_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Render Job Id",
+          "type": "string"
+        },
+        "script_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Script Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "script_id",
+        "render_job_id"
+      ],
+      "title": "RenderMediaReference",
+      "type": "object"
+    },
+    "UnverifiedResult": {
+      "additionalProperties": false,
+      "properties": {
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked At"
+        },
+        "status": {
+          "default": "not_checked",
+          "enum": [
+            "not_checked",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "title": "UnverifiedResult",
+      "type": "object"
+    },
+    "VideoMediaReference": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "video_job",
+          "title": "Kind",
+          "type": "string"
+        },
+        "script_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Script Id",
+          "type": "string"
+        },
+        "video_job_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Video Job Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "script_id",
+        "video_job_id"
+      ],
+      "title": "VideoMediaReference",
+      "type": "object"
+    },
+    "WorkspaceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "contento_workspace_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "title": "Contento Workspace Id",
+          "type": "string"
+        },
+        "organization_id": {
+          "format": "uuid",
+          "title": "Organization Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "contento_workspace_id"
+      ],
+      "title": "WorkspaceReference",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Foundation types only, not a mounted API, authorization policy or complete service contract. Verification evidence is an untrusted claim until independently authenticated and checked. Admission, delivery and cancellation rules remain separate decisions.",
+  "title": "Stage 0 Contento integration data types"
+}

@@ -18,7 +18,17 @@ from api.contracts import IdentityOut
 from api.dependencies import require_scope
 from api.middleware import GatewayMiddleware
 from api.openapi import install as install_openapi
-from api.routes import accounts, budgets, bulk, personas, resources, secrets
+from api.routes import (
+    accounts,
+    auth,
+    budgets,
+    bulk,
+    observations,
+    personas,
+    publishing,
+    resources,
+    secrets,
+)
 from core.auth import Principal
 from core.config import settings
 from core.db import make_engine
@@ -98,7 +108,7 @@ def ready(request: Request):
         with request.app.state.engine.connect() as connection:
             checks["postgres"] = (
                 connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "0005"
+                == "0009"
             )
     except Exception:
         checks["postgres"] = False
@@ -129,21 +139,32 @@ def ready(request: Request):
 
 
 @app.get("/v1/whoami", tags=["foundation"], response_model=IdentityOut)
-def whoami(principal: Annotated[Principal, Depends(require_scope("identity:read"))]):
+def whoami(
+    request: Request, principal: Annotated[Principal, Depends(require_scope("identity:read"))]
+):
     return {
         "organization_id": str(principal.organization_id),
-        "key_id": str(principal.key_id),
+        "key_id": str(principal.key_id) if principal.key_id else None,
+        "user_id": principal.user_id,
+        "contento_user_id": principal.contento_user_id,
+        "workspace_id": principal.workspace_id,
+        "workspace_name": principal.workspace_name,
+        "auth_kind": "contento" if principal.user_id else "api_key",
+        "csrf_token": getattr(request.state, "csrf_token", None),
         "scopes": sorted(principal.scopes),
     }
 
 
 routers = (
+    auth.router,
     personas.router,
     accounts.router,
     resources.router,
     secrets.router,
     budgets.router,
     bulk.router,
+    observations.router,
+    publishing.router,
 )
 for router in routers:
     app.include_router(router)

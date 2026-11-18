@@ -475,3 +475,345 @@ bulk_previews = sa.Table(
     created(),
     local_fk("api_key_id", "api_keys"),
 )
+
+# Contento SSO. Local development tenants are deliberately not backfilled.
+workspace_bindings = sa.Table(
+    "workspace_bindings",
+    metadata,
+    tenant(),
+    sa.PrimaryKeyConstraint("organization_id"),
+    sa.Column("workspace_id", sa.String(200), nullable=False, unique=True),
+    sa.Column("issuer", sa.String(500), nullable=False),
+    sa.Column("name", sa.String(200), nullable=False),
+    created(),
+)
+user_grants = sa.Table(
+    "user_grants",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("contento_user_id", sa.String(200), nullable=False),
+    sa.Column("scopes", ARRAY(sa.String(80)), nullable=False),
+    sa.Column("version", sa.Integer, nullable=False, server_default="1"),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    local_identity(),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.UniqueConstraint("organization_id", "contento_user_id"),
+)
+oauth_flows = sa.Table(
+    "oauth_flows",
+    metadata,
+    sa.Column("state_hash", sa.String(64), primary_key=True),
+    sa.Column("browser_hash", sa.String(64), nullable=False),
+    sa.Column("ciphertext", sa.LargeBinary, nullable=False),
+    sa.Column("key_id", sa.String(80), nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("consumed_at", sa.DateTime(timezone=True)),
+    created(),
+)
+user_sessions = sa.Table(
+    "user_sessions",
+    metadata,
+    sa.Column("token_hash", sa.String(64), primary_key=True),
+    tenant(),
+    sa.Column("user_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("grant_version", sa.Integer, nullable=False),
+    sa.Column("ciphertext", sa.LargeBinary, nullable=False),
+    sa.Column("key_id", sa.String(80), nullable=False),
+    sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    local_fk("user_id", "user_grants"),
+)
+for table, user_column, key_column in (
+    (audit_events, "user_id", "api_key_id"),
+    (idempotency_requests, "user_id", "api_key_id"),
+    (bulk_previews, "user_id", "api_key_id"),
+    (account_events, "actor_user_id", "actor_key_id"),
+):
+    table.append_column(sa.Column(user_column, UUID(as_uuid=True)))
+    table.append_constraint(local_fk(user_column, "user_grants"))
+    table.c[key_column].nullable = True
+    table.append_constraint(
+        sa.CheckConstraint(
+            f"NOT ({key_column} IS NOT NULL AND {user_column} IS NOT NULL)", name="one_actor_type"
+        )
+    )
+    if table in (idempotency_requests, bulk_previews):
+        table.append_constraint(
+            sa.CheckConstraint(
+                f"{key_column} IS NOT NULL OR {user_column} IS NOT NULL", name="actor_required"
+            )
+        )
+idempotency_requests.append_constraint(sa.UniqueConstraint("organization_id", "user_id", "key"))
+
+
+# Stage 0 v1.7: references to Contento-owned entities, never another publication queue.
+networks.append_column(sa.Column("planned_size", sa.Integer))
+networks.append_column(
+    sa.Column("degraded_below_percent", sa.Integer, nullable=False, server_default="60")
+)
+networks.append_constraint(
+    sa.CheckConstraint("planned_size IS NULL OR planned_size > 0", name="positive_planned_size")
+)
+networks.append_constraint(
+    sa.CheckConstraint("degraded_below_percent BETWEEN 1 AND 100", name="degradation_percent")
+)
+
+contento_account_links = sa.Table(
+    "contento_account_links",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("contento_account_id", sa.String(200), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    local_identity(),
+    local_fk("account_id", "social_accounts"),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.CheckConstraint("contento_account_id ~ '^[^[:space:]]+$'", name="external_id_nonempty"),
+)
+for column in (
+    contento_account_links.c.account_id,
+    contento_account_links.c.contento_account_id,
+):
+    sa.Index(
+        f"uq_contento_links_active_{column.name}",
+        contento_account_links.c.organization_id,
+        column,
+        unique=True,
+        postgresql_where=contento_account_links.c.revoked_at.is_(None),
+    )
+
+contento_media_references = sa.Table(
+    "contento_media_references",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("script_id", sa.String(200), nullable=False),
+    sa.Column("source_kind", sa.String(30), nullable=False),
+    sa.Column("source_job_id", sa.String(200), nullable=False),
+    created(),
+    local_identity(),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.UniqueConstraint("organization_id", "source_kind", "source_job_id"),
+    sa.CheckConstraint("source_kind IN ('video_job','render_job')", name="source_kind"),
+    sa.CheckConstraint(
+        "script_id ~ '^[^[:space:]]+$' AND source_job_id ~ '^[^[:space:]]+$'",
+        name="external_ids_nonempty",
+    ),
+)
+
+contento_publication_references = sa.Table(
+    "contento_publication_references",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("contento_publication_id", sa.String(200), nullable=False),
+    sa.Column("account_link_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("media_reference_id", UUID(as_uuid=True), nullable=False),
+    created(),
+    local_identity(),
+    local_fk("account_link_id", "contento_account_links"),
+    local_fk("media_reference_id", "contento_media_references"),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.UniqueConstraint("organization_id", "contento_publication_id"),
+    sa.CheckConstraint("contento_publication_id ~ '^[^[:space:]]+$'", name="external_id_nonempty"),
+)
+
+# Approved v1.8: a dedicated workspace key authenticates a server report source.
+execution_sources = sa.Table(
+    "execution_sources",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("name", sa.String(200), nullable=False),
+    sa.Column("api_key_id", UUID(as_uuid=True), nullable=False, unique=True),
+    sa.Column("kind", sa.String(40), nullable=False, server_default="contento_container"),
+    sa.Column("mode", sa.String(20), nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    *version_columns(),
+    local_identity(),
+    local_fk("api_key_id", "api_keys"),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.CheckConstraint("kind = 'contento_container'", name="source_kind"),
+    sa.CheckConstraint("mode IN ('synthetic','live')", name="source_mode"),
+    sa.CheckConstraint("version > 0", name="positive_version"),
+    sa.CheckConstraint("length(btrim(name)) > 0", name="name_nonempty"),
+)
+
+resource_assignments.append_constraint(
+    sa.UniqueConstraint(
+        "organization_id",
+        "id",
+        "account_id",
+        "resource_id",
+        name="uq_resource_assignment_observation_binding",
+    )
+)
+execution_observation_records = sa.Table(
+    "execution_observation_records",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("source_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("resource_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("assignment_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("credential_ref_id", UUID(as_uuid=True)),
+    sa.Column("credential_version", sa.Integer),
+    sa.Column("observed_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column(
+        "received_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("status", sa.String(20), nullable=False),
+    sa.Column("network", JSONB(none_as_null=True)),
+    sa.Column("container", JSONB(none_as_null=True)),
+    sa.Column("error_code", sa.String(40)),
+    sa.Column("payload_hash", sa.String(64), nullable=False),
+    local_identity(),
+    local_fk("source_id", "execution_sources"),
+    local_fk("account_id", "social_accounts"),
+    local_fk("resource_id", "resources"),
+    local_fk("credential_ref_id", "secret_references"),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "assignment_id", "account_id", "resource_id"],
+        [
+            f"resource_assignments.{c}"
+            for c in ("organization_id", "id", "account_id", "resource_id")
+        ],
+        name="fk_observation_assignment_binding",
+    ),
+    sa.CheckConstraint("status IN ('success','error')", name="observation_status"),
+    sa.CheckConstraint(
+        "(credential_ref_id IS NULL AND credential_version IS NULL) OR "
+        "(credential_ref_id IS NOT NULL AND credential_version IS NOT NULL AND credential_version > 0)",
+        name="credential_pair",
+    ),
+    sa.CheckConstraint(
+        "(status = 'success' AND network IS NOT NULL AND container IS NOT NULL AND error_code IS NULL) OR "
+        "(status = 'error' AND network IS NULL AND container IS NULL AND error_code IS NOT NULL)",
+        name="observation_outcome",
+    ),
+    sa.CheckConstraint(
+        "error_code IS NULL OR error_code IN ('connection_failed','authentication_failed','timeout',"
+        "'network_facts_unavailable','container_facts_unavailable')",
+        name="observation_error",
+    ),
+    sa.CheckConstraint("payload_hash ~ '^[a-f0-9]{64}$'", name="payload_hash"),
+)
+sa.Index(
+    "ix_observation_latest",
+    execution_observation_records.c.organization_id,
+    execution_observation_records.c.account_id,
+    execution_observation_records.c.source_id,
+    execution_observation_records.c.observed_at,
+)
+
+# Stage 0 v1.9: storage contract only; no second publisher or active dispatch handler.
+publication_signing_keys = sa.Table(
+    "publication_signing_keys",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("secret_ref_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("secret_version", sa.Integer, nullable=False),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    created(),
+    local_identity(),
+    local_fk("secret_ref_id", "secret_references"),
+    sa.ForeignKeyConstraint(["organization_id"], ["workspace_bindings.organization_id"]),
+    sa.UniqueConstraint("organization_id", "secret_ref_id", "secret_version"),
+    sa.CheckConstraint("secret_version > 0", name="positive_secret_version"),
+)
+budget_entries.append_constraint(local_identity())
+execution_observation_records.append_constraint(
+    sa.UniqueConstraint(
+        "organization_id",
+        "id",
+        "account_id",
+        "source_id",
+        name="uq_observation_admission_binding",
+    )
+)
+publication_admissions = sa.Table(
+    "publication_admissions",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("publication_ref_id", UUID(as_uuid=True), nullable=False, unique=True),
+    sa.Column("account_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("executor_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("observation_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("budget_entry_id", UUID(as_uuid=True), nullable=False, unique=True),
+    sa.Column("request_hash", sa.String(64), nullable=False),
+    sa.Column("resource_binding", JSONB, nullable=False),
+    sa.Column("phase", sa.String(30), nullable=False, server_default="reserved"),
+    sa.Column(
+        "reserved_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    sa.Column("dispatch_id", UUID(as_uuid=True), unique=True),
+    sa.Column("dispatch_authorized_at", sa.DateTime(timezone=True)),
+    sa.Column("revoked_at", sa.DateTime(timezone=True)),
+    sa.Column("latest_result_revision", sa.Integer, nullable=False, server_default="0"),
+    *version_columns(),
+    local_identity(),
+    local_fk("publication_ref_id", "contento_publication_references"),
+    local_fk("account_id", "social_accounts"),
+    local_fk("executor_id", "execution_sources"),
+    local_fk("budget_entry_id", "budget_entries"),
+    sa.ForeignKeyConstraint(
+        ["organization_id", "observation_id", "account_id", "executor_id"],
+        [
+            f"execution_observation_records.{c}"
+            for c in ("organization_id", "id", "account_id", "source_id")
+        ],
+        name="fk_admission_observation_binding",
+    ),
+    sa.CheckConstraint(
+        "phase IN ('reserved','dispatch_authorized','awaiting_result','confirmed','not_published','revoked')",
+        name="admission_phase",
+    ),
+    sa.CheckConstraint("version > 0 AND latest_result_revision >= 0", name="admission_versions"),
+    sa.CheckConstraint(
+        "(dispatch_id IS NULL) = (dispatch_authorized_at IS NULL)", name="dispatch_pair"
+    ),
+    sa.CheckConstraint(
+        "phase NOT IN ('dispatch_authorized','awaiting_result','confirmed') OR dispatch_id IS NOT NULL",
+        name="dispatch_required",
+    ),
+    sa.CheckConstraint(
+        "phase NOT IN ('reserved','revoked') OR dispatch_id IS NULL", name="unstarted_phase"
+    ),
+    sa.CheckConstraint("phase <> 'revoked' OR revoked_at IS NOT NULL", name="revocation_time"),
+    sa.CheckConstraint("request_hash ~ '^[a-f0-9]{64}$'", name="request_hash"),
+)
+publication_result_receipts = sa.Table(
+    "publication_result_receipts",
+    metadata,
+    identity(),
+    tenant(),
+    sa.Column("admission_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("signing_key_id", UUID(as_uuid=True), nullable=False),
+    sa.Column("revision", sa.Integer, nullable=False),
+    sa.Column("outcome", sa.String(30), nullable=False),
+    sa.Column("disposition", sa.String(20), nullable=False),
+    sa.Column("body", sa.Text, nullable=False),
+    sa.Column("body_sha256", sa.String(64), nullable=False),
+    sa.Column("occurred_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column(
+        "received_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
+    ),
+    local_identity(),
+    local_fk("admission_id", "publication_admissions"),
+    local_fk("signing_key_id", "publication_signing_keys"),
+    sa.UniqueConstraint("organization_id", "admission_id", "revision"),
+    sa.CheckConstraint("revision > 0", name="positive_revision"),
+    sa.CheckConstraint("outcome IN ('verified_post','no_post','unknown')", name="result_outcome"),
+    sa.CheckConstraint("disposition IN ('applied','outdated')", name="result_disposition"),
+    sa.CheckConstraint("octet_length(body) BETWEEN 2 AND 1048576", name="body_size"),
+    sa.CheckConstraint("body_sha256 ~ '^[a-f0-9]{64}$'", name="body_sha256"),
+)

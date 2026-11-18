@@ -121,6 +121,8 @@ def consistency_report(persona):
     compare("device_locale", locale, device_locale, "Язык устройства отличается от персоны.")
     # An ASN identifies a network, not a trustworthy country or IP location.
     unverified.append("asn_geolocation")
+    # Matching operator-entered fields does not attest a network or device measurement.
+    unverified.extend(("network_observation", "device_observation"))
     return {
         "status": "warning" if warnings else "incomplete" if unverified else "consistent",
         "warnings": warnings,

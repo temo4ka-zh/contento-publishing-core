@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "ContainerFacts": {
+      "additionalProperties": false,
+      "description": "These are properties of the shared server, not persona requirements.",
+      "properties": {
+        "locale": {
+          "maxLength": 35,
+          "minLength": 2,
+          "title": "Locale",
+          "type": "string"
+        },
+        "timezone": {
+          "maxLength": 100,
+          "minLength": 1,
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "timezone",
+        "locale"
+      ],
+      "title": "ContainerFacts",
+      "type": "object"
+    },
+    "ExecutionBinding": {
+      "additionalProperties": false,
+      "description": "Expected values come from Core's trusted state, never the submitted report.",
+      "properties": {
+        "account_id": {
+          "format": "uuid",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "assignment_id": {
+          "format": "uuid",
+          "title": "Assignment Id",
+          "type": "string"
+        },
+        "credential_ref_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Credential Ref Id"
+        },
+        "credential_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Credential Version"
+        },
+        "executor_id": {
+          "format": "uuid",
+          "title": "Executor Id",
+          "type": "string"
+        },
+        "organization_id": {
+          "format": "uuid",
+          "title": "Organization Id",
+          "type": "string"
+        },
+        "resource_id": {
+          "format": "uuid",
+          "title": "Resource Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "organization_id",
+        "account_id",
+        "executor_id",
+        "resource_id",
+        "assignment_id",
+        "credential_ref_id",
+        "credential_version"
+      ],
+      "title": "ExecutionBinding",
+      "type": "object"
+    },
+    "NetworkFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "asn": {
+          "maximum": 4294967295,
+          "minimum": 1,
+          "title": "Asn",
+          "type": "integer"
+        },
+        "country": {
+          "maxLength": 2,
+          "minLength": 2,
+          "title": "Country",
+          "type": "string"
+        },
+        "exit_ip": {
+          "format": "ipvanyaddress",
+          "title": "Exit Ip",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 200,
+          "minLength": 1,
+          "pattern": "^\\S(?:.*\\S)?$",
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exit_ip",
+        "country",
+        "asn",
+        "source"
+      ],
+      "title": "NetworkFacts",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A typed report is still only a claim until checked at the trusted boundary.",
+  "properties": {
+    "binding": {
+      "$ref": "#/$defs/ExecutionBinding"
+    },
+    "container": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContainerFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "enum": [
+            "connection_failed",
+            "authentication_failed",
+            "timeout",
+            "network_facts_unavailable",
+            "container_facts_unavailable"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "network": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NetworkFacts"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "observation_id": {
+      "format": "uuid",
+      "title": "Observation Id",
+      "type": "string"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "source_kind": {
+      "const": "contento_container",
+      "title": "Source Kind",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "success",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "observation_id",
+    "binding",
+    "source_kind",
+    "observed_at",
+    "status"
+  ],
+  "title": "ExecutionObservation",
+  "type": "object"
+}

@@ -22,13 +22,24 @@ bearer = HTTPBearer(auto_error=False)
 
 def require_scope(scope):
     def dependency(
-        session: Db, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
+        request: Request,
+        session: Db,
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ):
-        principal = authenticate(session, credentials.credentials) if credentials else None
+        if credentials:
+            principal = authenticate(session, credentials.credentials)
+        elif request.cookies.get("publishing_session"):
+            from core.contento_auth import authenticate_session
+
+            principal = authenticate_session(session, request)
+        else:
+            principal = None
         if principal is None:
-            raise AppError(401, "E_UNAUTHORIZED", "A valid API key is required.")
+            raise AppError(
+                401, "E_UNAUTHORIZED", "A valid API key or Contento session is required."
+            )
         if scope not in principal.scopes:
-            raise AppError(403, "E_FORBIDDEN", "API key does not have the required scope.")
+            raise AppError(403, "E_FORBIDDEN", "Principal does not have the required scope.")
         return principal
 
     dependency.required_scope = scope

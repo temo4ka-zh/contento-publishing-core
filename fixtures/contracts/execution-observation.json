@@ -1,0 +1,29 @@
+{
+  "note": "Synthetic documentation fixture, not a real measurement or authenticated report.",
+  "payload": {
+    "observation_id": "00000000-0000-4000-8000-000000000001",
+    "binding": {
+      "organization_id": "00000000-0000-4000-8000-000000000002",
+      "account_id": "00000000-0000-4000-8000-000000000003",
+      "executor_id": "00000000-0000-4000-8000-000000000004",
+      "resource_id": "00000000-0000-4000-8000-000000000005",
+      "assignment_id": "00000000-0000-4000-8000-000000000006",
+      "credential_ref_id": "00000000-0000-4000-8000-000000000007",
+      "credential_version": 1
+    },
+    "source_kind": "contento_container",
+    "observed_at": "2026-11-18T10:00:00Z",
+    "status": "success",
+    "network": {
+      "exit_ip": "203.0.113.10",
+      "country": "RU",
+      "asn": 64496,
+      "source": "synthetic.fixture.v1"
+    },
+    "container": {
+      "timezone": "Etc/UTC",
+      "locale": "en-US"
+    },
+    "error_code": null
+  }
+}

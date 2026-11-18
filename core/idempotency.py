@@ -26,12 +26,21 @@ def mutate_once(
     """Commit effect, audit and response together. Replays never rerun the operation."""
     if not key or not re.fullmatch(r"[A-Za-z0-9._:-]{8,128}", key):
         raise AppError(400, "E_IDEMPOTENCY_KEY", "Provide an 8–128 character Idempotency-Key.")
-    lock_key = f"{principal.organization_id}:{principal.key_id}:{key}"
+    actor = "key" if principal.key_id else "user"
+    lock_key = (
+        f"{principal.organization_id}:{principal.key_id}:{key}"
+        if principal.key_id
+        else f"{principal.organization_id}:{actor}:{principal.actor_id}:{key}"
+    )
     lock_id = int.from_bytes(hashlib.sha256(lock_key.encode()).digest()[:8], signed=True)
     session.execute(text("SELECT pg_advisory_xact_lock(:lock_id)"), {"lock_id": lock_id})
     criteria = (
         (idempotency_requests.c.organization_id == principal.organization_id)
-        & (idempotency_requests.c.api_key_id == principal.key_id)
+        & (
+            (idempotency_requests.c.api_key_id == principal.key_id)
+            if principal.key_id
+            else (idempotency_requests.c.user_id == principal.user_id)
+        )
         & (idempotency_requests.c.key == key)
     )
     prior = session.execute(select(idempotency_requests).where(criteria)).mappings().first()
@@ -61,6 +70,7 @@ def mutate_once(
         insert(audit_events).values(
             organization_id=principal.organization_id,
             api_key_id=principal.key_id,
+            user_id=principal.user_id,
             request_id=request_id,
             action=action,
             entity_id=entity_id,
@@ -71,6 +81,7 @@ def mutate_once(
         insert(idempotency_requests).values(
             organization_id=principal.organization_id,
             api_key_id=principal.key_id,
+            user_id=principal.user_id,
             key=key,
             request_hash=digest,
             fingerprint_version=fingerprint_version,

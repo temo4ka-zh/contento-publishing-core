@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     secret_active_key_id: str = "legacy"
     secret_keyring_json: SecretStr | None = None
     enable_simulation_events: bool = False
+    contento_sso_enabled: bool = False
+    contento_ca_bundle: str | None = None
+    contento_issuer: str = ""
+    contento_resource: str = ""
+    contento_client_id: str = ""
+    public_origin: str = "http://127.0.0.1:8087"
+    sso_allow_loopback_http: bool = False
+    service_login_enabled: bool = True
 
 
 @lru_cache
